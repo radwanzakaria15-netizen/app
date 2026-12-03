@@ -692,7 +692,7 @@
                 el.style.opacity = '0';
                 el.style.transform = 'translateY(-10px)';
                 setTimeout(() => el.remove(), 300);
-            }, 3000);
+            }, type === 'success' ? 3000 : 9000);
         }
 
         function setInputMode(mode) {
@@ -821,17 +821,26 @@
         function saveKey(v) { apiKey = v.trim(); try { localStorage.setItem('kp-key', apiKey); } catch (e) {} }
         const aiURL = () => `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+        let lastAIError = '';
         async function fetchWithBackoff(url, options, retries = 3) {
+            if (!apiKey) { lastAIError = 'لم تُدخل المفتاح: افتح خانة «🔑 مفتاح Gemini» والصقه'; throw new Error(lastAIError); }
             let wait = 1000;
             for (let i = 0; i < retries; i++) {
+                let retry = true;
                 try {
                     const res = await fetch(url, options);
                     if (res.ok) return await res.json();
-                } catch (err) {}
+                    const body = await res.json().catch(() => ({}));
+                    const detail = body?.error?.message || '';
+                    const known = { 400: 'المفتاح أو الطلب غير صالح', 403: 'المفتاح مرفوض', 404: 'النموذج غير متاح', 429: 'انتهت الحصة، انتظر ثم أعد المحاولة', 503: 'الخدمة مزدحمة، أعد المحاولة' };
+                    lastAIError = `خطأ ${res.status}: ${known[res.status] || 'فشل الطلب'} — ${detail.slice(0, 140)}`;
+                    retry = res.status === 429 || res.status >= 500;
+                } catch (err) { lastAIError = 'تعذّر الاتصال بخوادم Google، تحقق من الإنترنت'; }
+                if (!retry || i === retries - 1) break;
                 await new Promise(r => setTimeout(r, wait));
                 wait *= 2;
             }
-            throw new Error("Network/API error");
+            throw new Error(lastAIError);
         }
 
         async function buildLessonAndGame() {
@@ -846,6 +855,7 @@
             const output = document.getElementById('workspace-output');
             const btn = document.getElementById('ai-build-btn');
 
+            lastAIError = '';
             spinner.classList.remove('hidden');
             output.classList.add('opacity-40', 'pointer-events-none');
             btn.disabled = true;
@@ -919,9 +929,10 @@
                 if (local) {
                     currentLesson = local;
                     renderStudioOutput();
-                    showToast("تعذّر الذكاء الاصطناعي (تحقق من المفتاح): أعددت أسئلة «أكمل الفراغ» من نصك", "info");
+                    showToast("أعددت أسئلة «أكمل الفراغ» من نصك. " + (lastAIError || "رد الذكاء الاصطناعي غير صالح"), "info");
                 } else {
-                    showToast(rawText ? "النص قصير جداً، الصق فقرة أطول" : "قراءة الصورة أو الملف تحتاج مفتاح Gemini صالحاً واتصالاً بالإنترنت", "error");
+                    showToast(lastAIError || (rawText ? "النص قصير جداً، الصق فقرة أطول" : "رد الذكاء الاصطناعي غير صالح، أعد المحاولة"), "error");
+                    if (!apiKey) { const k = document.getElementById("api-key"); k.closest("details").open = true; k.scrollIntoView({ block: "center" }); }
                 }
             } finally {
                 spinner.classList.add('hidden');
