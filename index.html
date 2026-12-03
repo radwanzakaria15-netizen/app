@@ -716,6 +716,64 @@
             }
         }
 
+        // ---- Free in-browser text extraction (OCR for images, text/OCR for PDFs) ----
+        function loadScriptOnce(src) {
+            return new Promise((res, rej) => {
+                if (document.querySelector(`script[data-src="${src}"]`)) return res();
+                const el = document.createElement('script');
+                el.src = src; el.dataset.src = src;
+                el.onload = res; el.onerror = () => rej(new Error('تعذّر تحميل مكتبة القراءة، تحقق من الإنترنت'));
+                document.head.appendChild(el);
+            });
+        }
+        function setOcrStatus(name, note) {
+            const el = document.getElementById('uploaded-filename');
+            if (el) el.textContent = note ? `${name} — ${note}` : name;
+        }
+        async function ocrImage(src, name) {
+            await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js');
+            const r = await Tesseract.recognize(src, 'ara+eng', {
+                logger: m => setOcrStatus(name, m.status === 'recognizing text' ? `جاري القراءة ${Math.round(m.progress * 100)}%` : 'تحضير القراءة...')
+            });
+            return (r.data.text || '').trim();
+        }
+        async function extractPdfText(buf, name) {
+            await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+            const n = Math.min(pdf.numPages, 15);
+            let out = '';
+            for (let i = 1; i <= n; i++) {
+                setOcrStatus(name, `صفحة ${i} من ${n}`);
+                const page = await pdf.getPage(i);
+                const tc = await page.getTextContent();
+                let t = tc.items.map(x => x.str).join(' ').trim();
+                if (t.length < 30) { // scanned page: render and OCR it
+                    const vp = page.getViewport({ scale: 2 });
+                    const cv = document.createElement('canvas');
+                    cv.width = vp.width; cv.height = vp.height;
+                    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+                    t = await ocrImage(cv.toDataURL('image/png'), `${name} (ص${i})`);
+                }
+                out += t + '\n\n';
+            }
+            return out.trim();
+        }
+        function finishExtraction(text) {
+            removeUploadedFile();
+            if (!text || text.replace(/\s/g, '').length < 20) {
+                showToast('لم أستطع قراءة نص واضح. جرّب صورة أوضح أو الصق النص يدوياً.', 'error');
+                return;
+            }
+            document.getElementById('lesson-textarea').value = text;
+            setInputMode('text');
+            showToast('تم تحويل الملف إلى نص ووضعه في نص الدرس ✅ اضغط «توليد»', 'success');
+        }
+        async function convertToText(job, name) {
+            try { finishExtraction(await job()); }
+            catch (err) { removeUploadedFile(); showToast('فشل تحويل الملف إلى نص: ' + (err.message || ''), 'error'); }
+        }
+
         function onFileSelected(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -725,6 +783,7 @@
             const icon = document.getElementById('uploaded-doc-icon');
             document.getElementById('uploaded-filename').textContent = file.name;
             card.classList.remove('hidden');
+            fileBase64 = null; fileMime = null;
 
             if (file.type.startsWith('image/')) {
                 const reader = new FileReader();
@@ -732,31 +791,29 @@
                     thumb.src = ev.target.result;
                     thumb.classList.remove('hidden');
                     icon.classList.add('hidden');
-                    fileBase64 = ev.target.result.split(',')[1];
-                    fileMime = file.type;
+                    convertToText(() => ocrImage(ev.target.result, file.name), file.name);
                 };
                 reader.readAsDataURL(file);
             } else if (file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md')) {
-                fileBase64 = null;
                 thumb.classList.add('hidden');
                 icon.classList.remove('hidden');
                 const reader = new FileReader();
                 reader.onload = ev => {
                     document.getElementById('lesson-textarea').value = ev.target.result;
                     setInputMode('text');
+                    removeUploadedFile();
                     showToast("تمت قراءة محتوى الملف النصي بنجاح!", "success");
                 };
                 reader.readAsText(file);
-            } else {
+            } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
                 thumb.classList.add('hidden');
                 icon.classList.remove('hidden');
                 const reader = new FileReader();
-                reader.onload = ev => {
-                    fileBase64 = ev.target.result.split(',')[1];
-                    fileMime = file.type || 'application/pdf';
-                    showToast("تم إرفاق المستند بنجاح!", "success");
-                };
-                reader.readAsDataURL(file);
+                reader.onload = ev => convertToText(() => extractPdfText(ev.target.result, file.name), file.name);
+                reader.readAsArrayBuffer(file);
+            } else {
+                removeUploadedFile();
+                showToast('نوع الملف غير مدعوم. استخدم صورة أو PDF أو ملف نصي.', 'error');
             }
         }
 
@@ -869,7 +926,7 @@
             const output = document.getElementById('workspace-output');
             const btn = document.getElementById('ai-build-btn');
 
-            lastAIError = '';
+            lastAIError = ''; window.__puterErr = '';
             spinner.classList.remove('hidden');
             output.classList.add('opacity-40', 'pointer-events-none');
             btn.disabled = true;
@@ -925,7 +982,12 @@
                         const shape = '{"title":"","summary":["4 نقاط"],"questions":[{"question":"","options":["","",""],"correctIndex":0}]}';
                         const ask = (rawText ? `حلل هذا الدرس وأنشئ الملخص و 8 أسئلة:\n${rawText}` : 'اقرأ محتوى هذه الصورة التعليمية وحولها إلى ملخص و 8 أسئلة.') + `\nالشكل المطلوب: ${shape}`;
                         parsed = await puterAsk(systemPrompt, ask, useFile ? `data:${fileMime};base64,${fileBase64}` : null);
-                    } catch (pe) { parsed = null; lastAIError = 'تعذّر الذكاء المجاني (Puter): سجّل الدخول في النافذة أو أعد المحاولة'; }
+                    } catch (pe) {
+                        parsed = null;
+                        let d = ''; try { d = pe?.error?.message || pe?.message || pe?.error?.code || (typeof pe === 'string' ? pe : JSON.stringify(pe)); } catch (_) {}
+                        lastAIError = 'Puter: ' + String(d).slice(0, 140);
+                        window.__puterErr = lastAIError;
+                    }
                 }
                 // 2) Gemini key as backup
                 if (!parsed || !parsed.questions || !parsed.questions.length) {
@@ -950,6 +1012,7 @@
                 renderStudioOutput();
                 showToast("تم تصميم الملخص وبوابات الأسئلة بنجاح! 🚀", "success");
             } catch (e) {
+                if (window.__puterErr) lastAIError = window.__puterErr + ' | ' + lastAIError;
                 const local = rawText ? createLocalSmartLesson(rawText) : null;
                 if (local) {
                     currentLesson = local;
@@ -1244,7 +1307,7 @@
         function wbClear() { const cv = document.getElementById('wb-canvas'), c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); }
         function wbUse() {
             const url = document.getElementById('wb-canvas').toDataURL('image/png');
-            fileBase64 = url.split(',')[1]; fileMime = 'image/png';
+            fileBase64 = null; fileMime = null;
             setInputMode('file');
             document.getElementById('uploaded-filename').textContent = 'رسم السبورة';
             const th = document.getElementById('uploaded-thumb');
@@ -1252,6 +1315,7 @@
             document.getElementById('uploaded-doc-icon').classList.add('hidden');
             document.getElementById('uploaded-card').classList.remove('hidden');
             closeToolModal();
+            convertToText(() => ocrImage(url, 'رسم السبورة'), 'رسم السبورة');
             showToast('تم إرفاق رسمك! اضغط «توليد الملخص» 🎨', 'success');
         }
 
