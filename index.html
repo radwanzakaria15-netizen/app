@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
     <!-- Three.js r128 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://js.puter.com/v2/"></script>
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -344,7 +345,7 @@
             </div>
 
             <details class="mt-4 bg-studio-bg rounded-2xl border border-purple-100 p-3 text-xs font-bold text-slate-600">
-                <summary class="cursor-pointer">🔑 مفتاح Gemini (مطلوب للتحليل الذكي وقراءة الصور)</summary>
+                <summary class="cursor-pointer">🔑 مفتاح Gemini (اختياري — يعمل التطبيق مجاناً عبر Puter بدونه)</summary>
                 <input id="api-key" type="password" dir="ltr" autocomplete="off" placeholder="API key" oninput="saveKey(this.value)" class="mt-2 w-full rounded-xl border-2 border-purple-100 px-3 py-2 outline-none">
                 <p class="mt-1">احصل عليه من aistudio.google.com. يُحفظ في متصفحك فقط، فلا تُدخله على جهاز مشترك.</p>
             </details>
@@ -821,6 +822,19 @@
         function saveKey(v) { apiKey = v.trim(); try { localStorage.setItem('kp-key', apiKey); } catch (e) {} }
         const aiURL = () => `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+        // ---- Puter.js: free AI, no API key (usage is billed to each user's own free Puter account) ----
+        async function puterAsk(system, prompt, imageDataUrl) {
+            if (typeof puter === 'undefined' || !puter.ai) throw new Error('Puter غير متاح');
+            const full = system + '\n\n' + prompt + '\n\nأجب بـ JSON صالح فقط دون أي نص أو علامات ```.';
+            const r = imageDataUrl ? await puter.ai.chat(full, imageDataUrl) : await puter.ai.chat(full);
+            let txt = typeof r === 'string' ? r : (r?.message?.content ?? r?.toString?.() ?? '');
+            if (Array.isArray(txt)) txt = txt.map(x => x.text || '').join('');
+            txt = String(txt).replace(/```json|```/g, '').trim();
+            const i = txt.indexOf('{'), j = txt.lastIndexOf('}');
+            if (i < 0 || j < 0) throw new Error('رد غير صالح');
+            return JSON.parse(txt.slice(i, j + 1));
+        }
+
         let lastAIError = '';
         async function fetchWithBackoff(url, options, retries = 3) {
             if (!apiKey) { lastAIError = 'لم تُدخل المفتاح: افتح خانة «🔑 مفتاح Gemini» والصقه'; throw new Error(lastAIError); }
@@ -904,15 +918,26 @@
             const endpoint = aiURL();
 
             try {
-                const data = await fetchWithBackoff(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const jsonStr = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!jsonStr) throw new Error("Empty payload");
-
-                const parsed = JSON.parse(jsonStr);
+                let parsed = null;
+                // 1) Puter (free, no key). Images only; PDFs go to Gemini.
+                if (!useFile || (fileMime || '').startsWith('image/')) {
+                    try {
+                        const shape = '{"title":"","summary":["4 نقاط"],"questions":[{"question":"","options":["","",""],"correctIndex":0}]}';
+                        const ask = (rawText ? `حلل هذا الدرس وأنشئ الملخص و 8 أسئلة:\n${rawText}` : 'اقرأ محتوى هذه الصورة التعليمية وحولها إلى ملخص و 8 أسئلة.') + `\nالشكل المطلوب: ${shape}`;
+                        parsed = await puterAsk(systemPrompt, ask, useFile ? `data:${fileMime};base64,${fileBase64}` : null);
+                    } catch (pe) { parsed = null; lastAIError = 'تعذّر الذكاء المجاني (Puter): سجّل الدخول في النافذة أو أعد المحاولة'; }
+                }
+                // 2) Gemini key as backup
+                if (!parsed || !parsed.questions || !parsed.questions.length) {
+                    const data = await fetchWithBackoff(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const jsonStr = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonStr) throw new Error("Empty payload");
+                    parsed = JSON.parse(jsonStr);
+                }
                 if (!parsed.questions || parsed.questions.length === 0) throw new Error("No questions");
 
                 parsed.questions = parsed.questions.map(q => ({
@@ -1263,6 +1288,7 @@
         // ---------- AI helper ----------
         async function aiJSON(prompt, extraParts = []) {
             const system = 'أنت مساعد دراسي عربي. أجب بـ JSON صالح فقط دون أي نص آخر.' + (responseMode ? ' ' + MODE_INFO[responseMode].rule : '');
+            if (!extraParts.length) { try { return await puterAsk(system, prompt); } catch (e) { /* fall back to Gemini */ } }
             const data = await fetchWithBackoff(
                 aiURL(),
                 { method: 'POST', headers: { 'Content-Type': 'application/json' },
