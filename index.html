@@ -1,0 +1,2881 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KnowPlay 3D | ذاكر والعب بذكاء</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo & Tajawal -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                        tajawal: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#F6F5FB',
+                            card: '#FFFFFF',
+                            primary: '#6C47FF',
+                            primaryDark: '#5230DB',
+                            primarySoft: '#EFEAFF',
+                            accent: '#FFBE0B',
+                            accentDark: '#E09F00',
+                            mint: '#10B981',
+                            coral: '#F43F5E',
+                            ink: '#17153B'
+                        }
+                    },
+                    boxShadow: {
+                        'glass': '0 12px 36px -6px rgba(108, 71, 255, 0.12)',
+                        'card': '0 4px 24px -2px rgba(23, 21, 59, 0.05)',
+                        'pill': '0 6px 0 #4A28CC',
+                        'pill-gold': '0 6px 0 #C98A00',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #F6F5FB;
+            color: #17153B;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Smooth Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #EFEAFF; }
+        ::-webkit-scrollbar-thumb { background: #8B6EFF; border-radius: 99px; }
+
+        /* Tactile 3D Pill Buttons */
+        .btn-tactile {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+        }
+        .btn-tactile:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #4A28CC;
+        }
+        .btn-tactile-gold:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #C98A00;
+        }
+
+        /* Floating Mascot Animation */
+        @keyframes bobbing {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        .animate-bob { animation: bobbing 3.2s ease-in-out infinite; }
+        /* Menu mascot micro-animations */
+        @keyframes buddyBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+        .buddy-blink { transform-origin: 75px 62px; animation: buddyBlink 4.2s infinite; }
+        @keyframes buddyLook { 0%, 30%, 100% { transform: translateX(0); } 40%, 60% { transform: translateX(-2.5px); } 70%, 90% { transform: translateX(2.5px); } }
+        .buddy-look { animation: buddyLook 6s ease-in-out infinite; }
+        @keyframes buddyWave { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-16deg); } 75% { transform: rotate(10deg); } }
+        .buddy-wave { transform-origin: 103px 100px; animation: buddyWave 1.1s ease-in-out infinite; }
+        @keyframes buddyTassel { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+        .buddy-tassel { transform-origin: 112px 26px; animation: buddyTassel 1.6s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+            .animate-bob, .buddy-blink, .buddy-look, .buddy-wave, .buddy-tassel { animation: none; }
+        }
+
+
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 6px 0 #C98A00, 0 0 0 0 rgba(255, 190, 11, 0.6); }
+            50% { box-shadow: 0 6px 0 #C98A00, 0 0 0 14px rgba(255, 190, 11, 0); }
+        }
+        .cta-glow { animation: glowPulse 2.2s infinite; }
+
+        /* Fullscreen 3D Game Arena */
+        #game-arena {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: linear-gradient(180deg, #DCE8F8 0%, #F5EFE6 100%);
+            display: none;
+            flex-direction: column;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overflow: hidden;
+        }
+
+        #three-mount {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Floating Score Popups */
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+            50% { opacity: 1; transform: translate(-50%, -35px) scale(1.15); }
+            100% { opacity: 0; transform: translate(-50%, -65px) scale(1); }
+        }
+        .score-floater {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 900;
+            animation: floatUpFade 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            text-shadow: 0 3px 10px rgba(0,0,0,0.2);
+            z-index: 35;
+        }
+
+        /* AI tutor whiteboard */
+        #tutor { position:fixed; inset:0; z-index:96; background:#12131F; display:none; flex-direction:column; padding:10px; gap:8px; }
+        #tutor .tb-head { display:flex; align-items:center; justify-content:space-between; color:#fff; font-weight:900; font-size:20px; padding:4px 6px; }
+        #tutor .tb-btn { width:48px; height:48px; border-radius:50%; background:#23242F; color:#fff; font-size:18px; flex-shrink:0; border:0; cursor:pointer; }
+        #tutor .tb-stage { position:relative; flex:1; min-height:0; border-radius:20px; overflow:hidden; background:#F4F2FF radial-gradient(#D6D3E8 1.5px, transparent 1.5px) 0 0/26px 26px; }
+        #tb-scroll { position:absolute; inset:0; overflow-y:auto; padding:76px 14px 90px; }
+        #tb-board { max-width:620px; margin:0 auto; color:#3B3260; }
+        .tb-top { position:absolute; top:12px; inset-inline:12px; display:flex; gap:10px; align-items:center; z-index:2; direction:ltr; }
+        .tb-face { width:56px; height:56px; border-radius:50%; background:#7C5CFC; border:4px solid #10B981; display:flex; align-items:center; justify-content:center; font-size:26px; color:#fff; }
+        .talking .tb-face { animation:tbPulse 1s infinite; }
+        @keyframes tbPulse { 0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)} 100%{box-shadow:0 0 0 14px rgba(16,185,129,0)} }
+        .tb-item { animation:tbIn .8s ease both; margin-bottom:22px; }
+        @keyframes tbIn { from{clip-path:inset(0 0 0 100%);opacity:.2} to{clip-path:inset(-8px);opacity:1} }
+        .tb-box { border:3px solid #3B3260; border-radius:18px 12px 20px 10px/10px 20px 12px 18px; padding:10px 18px; text-align:center; font-weight:800; }
+        .tb-box small { display:block; color:#7C5CFC; font-size:13px; }
+        .tb-link { width:3px; height:24px; background:#3B3260; margin:-22px auto 0; }
+        .tb-table { width:100%; border-collapse:separate; border-spacing:0; border:3px solid #3B3260; border-radius:14px 10px 16px 8px; overflow:hidden; font-weight:700; font-size:14px; }
+        .tb-table td, .tb-table th { border-bottom:2px solid #3B3260; padding:10px; text-align:center; }
+        .tb-table tr > :first-child { border-left:2px solid #3B3260; width:36%; }
+        .tb-table tr:last-child td { border-bottom:0; }
+        .tb-table th { background:#E6E1FA; }
+        .tb-me { background:#7C5CFC; color:#fff; border-radius:16px; padding:10px 14px; width:fit-content; max-width:85%; font-weight:700; }
+        #tb-chat { display:none; gap:8px; }
+        #tb-chat input { flex:1; min-width:0; border-radius:99px; padding:0 18px; background:#23242F; color:#fff; border:0; outline:0; }
+        @media (prefers-reduced-motion: reduce) { .tb-item, .talking .tb-face { animation:none; } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+    <!-- ===================================================================== -->
+    <!-- STUDIO HEADER (Knowunity Inspired)                                    -->
+    <!-- ===================================================================== -->
+    <header class="bg-white/85 backdrop-blur-lg sticky top-0 z-30 border-b border-purple-100/80 px-4 py-3">
+        <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-studio-primary to-indigo-600 flex items-center justify-center shadow-md relative">
+                    <svg viewBox="0 0 100 100" class="w-8 h-8">
+                        <path d="M22,82 L22,42 Q22,22 34,14 L40,26 Q50,22 60,26 L66,14 Q78,22 78,42 L78,82 Q66,72 50,82 Q34,72 22,82 Z" fill="#C4B5FD"/>
+                        <circle cx="39" cy="48" r="11" fill="white"/>
+                        <circle cx="61" cy="48" r="11" fill="white"/>
+                        <circle cx="41" cy="48" r="5.5" fill="#17153B"/>
+                        <circle cx="59" cy="48" r="5.5" fill="#17153B"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl font-black text-studio-ink tracking-tight">KnowPlay</h1>
+                        <span class="bg-studio-accent text-studio-ink text-[11px] font-black px-2 py-0.5 rounded-full">3D STUDIO</span>
+                    </div>
+                    <p class="text-xs text-slate-500 font-semibold">منصة المذاكرة التفاعلية بالذكاء الاصطناعي</p>
+                </div>
+            </div>
+
+            <!-- Sample Presets Bar -->
+            <div class="flex items-center gap-2">
+                <button onclick="loadPreset('media')" class="text-xs sm:text-sm bg-studio-primarySoft hover:bg-purple-200/80 text-studio-primaryDark font-extrabold px-3.5 py-2 rounded-2xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-sparkles"></i>
+                    <span>درس الإعلام</span>
+                </button>
+                <button onclick="loadPreset('science')" class="hidden sm:flex text-xs sm:text-sm bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-extrabold px-3.5 py-2 rounded-2xl transition items-center gap-1.5">
+                    <i class="fa-solid fa-atom"></i>
+                    <span>درس الفضاء</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN STUDY STUDIO WORKSPACE                                           -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-7">
+
+        <!-- Hero Card -->
+        <section class="bg-gradient-to-l from-studio-primary via-indigo-600 to-violet-700 rounded-[28px] p-6 sm:p-8 text-white shadow-glass relative overflow-hidden">
+            <div class="absolute -left-12 -bottom-12 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="relative z-10 max-w-2xl space-y-3">
+                <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur-md px-3.5 py-1 rounded-full text-xs font-extrabold text-amber-300">
+                    <i class="fa-solid fa-gamepad"></i>
+                    <span>العب Subway Surfers بمحتوى دروسك!</span>
+                </div>
+                <h2 class="text-2xl sm:text-4xl font-black leading-tight">
+                    ضع درسك كنص أو صورة.. وانطلق في <span class="text-studio-accent">سباق المذاكرة 3D</span>
+                </h2>
+                <p class="text-indigo-100 text-sm sm:text-base font-medium leading-relaxed">
+                    يقوم الذكاء الاصطناعي بتلخيص الدرس على طريقة Knowunity وتوليد بوابات أسئلة ثلاثية الأبعاد تقفز وتتخطى فيها العقبات وتجمع النجوم.
+                </p>
+            </div>
+
+            <!-- Cute Vector Mascot (matches the 3D runner) -->
+            <div class="hidden md:flex absolute left-8 top-1/2 -translate-y-1/2 items-center justify-center animate-bob">
+                <svg viewBox="0 0 150 150" class="w-36 h-36 drop-shadow-2xl">
+                    <defs>
+                        <linearGradient id="buddyGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#A78BFA"/>
+                            <stop offset="100%" stop-color="#7C5CFC"/>
+                        </linearGradient>
+                    </defs>
+                    <ellipse cx="75" cy="144" rx="34" ry="5" fill="#17153B" opacity="0.25"/>
+                    <!-- feet -->
+                    <ellipse cx="58" cy="136" rx="14" ry="7" fill="#fff" stroke="#17153B" stroke-width="3.5"/>
+                    <ellipse cx="92" cy="136" rx="14" ry="7" fill="#fff" stroke="#17153B" stroke-width="3.5"/>
+                    <!-- body -->
+                    <ellipse cx="75" cy="108" rx="30" ry="28" fill="url(#buddyGrad)" stroke="#17153B" stroke-width="4"/>
+                    <ellipse cx="75" cy="114" rx="17" ry="17" fill="#C4B5FD" opacity="0.8"/>
+                    <!-- left arm -->
+                    <path d="M47,100 Q34,110 32,122" fill="none" stroke="#17153B" stroke-width="15" stroke-linecap="round"/>
+                    <path d="M47,100 Q34,110 32,122" fill="none" stroke="#B9A6FF" stroke-width="9" stroke-linecap="round"/>
+                    <circle cx="32" cy="123" r="7" fill="#fff" stroke="#17153B" stroke-width="3"/>
+                    <!-- waving arm -->
+                    <g class="buddy-wave">
+                        <path d="M103,100 Q120,92 124,72" fill="none" stroke="#17153B" stroke-width="15" stroke-linecap="round"/>
+                        <path d="M103,100 Q120,92 124,72" fill="none" stroke="#B9A6FF" stroke-width="9" stroke-linecap="round"/>
+                        <circle cx="124" cy="68" r="7.5" fill="#fff" stroke="#17153B" stroke-width="3"/>
+                    </g>
+                    <!-- head -->
+                    <circle cx="31" cy="62" r="7" fill="#B9A6FF" stroke="#17153B" stroke-width="3.5"/>
+                    <circle cx="119" cy="62" r="7" fill="#B9A6FF" stroke="#17153B" stroke-width="3.5"/>
+                    <ellipse cx="75" cy="62" rx="43" ry="38" fill="url(#buddyGrad)" stroke="#17153B" stroke-width="4"/>
+                    <ellipse cx="49" cy="76" rx="7" ry="4.5" fill="#FF8FB1" opacity="0.85"/>
+                    <ellipse cx="101" cy="76" rx="7" ry="4.5" fill="#FF8FB1" opacity="0.85"/>
+                    <!-- eyes -->
+                    <g class="buddy-blink">
+                        <circle cx="58" cy="62" r="13" fill="#fff" stroke="#17153B" stroke-width="3.5"/>
+                        <circle cx="92" cy="62" r="13" fill="#fff" stroke="#17153B" stroke-width="3.5"/>
+                        <g class="buddy-look">
+                            <circle cx="60" cy="63" r="7" fill="#17153B"/>
+                            <circle cx="90" cy="63" r="7" fill="#17153B"/>
+                            <circle cx="62.5" cy="60" r="2.6" fill="#fff"/>
+                            <circle cx="92.5" cy="60" r="2.6" fill="#fff"/>
+                        </g>
+                    </g>
+                    <path d="M50,44 Q58,40 66,44" fill="none" stroke="#17153B" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M84,44 Q92,40 100,44" fill="none" stroke="#17153B" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M66,80 Q75,90 84,80" fill="none" stroke="#17153B" stroke-width="4" stroke-linecap="round"/>
+                    <!-- graduation cap -->
+                    <path d="M52,30 L52,42 Q75,52 98,42 L98,30 Z" fill="#241F5C" stroke="#17153B" stroke-width="3" stroke-linejoin="round"/>
+                    <polygon points="75,8 122,22 75,38 28,22" fill="#241F5C" stroke="#17153B" stroke-width="3.5" stroke-linejoin="round"/>
+                    <circle cx="75" cy="22" r="3.5" fill="#FFBE0B"/>
+                    <g class="buddy-tassel">
+                        <line x1="75" y1="22" x2="112" y2="26" stroke="#FFBE0B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="112" y1="26" x2="112" y2="44" stroke="#FFBE0B" stroke-width="2.5" stroke-linecap="round"/>
+                        <rect x="108.5" y="42" width="7" height="10" rx="2.5" fill="#FFBE0B" stroke="#C98A00" stroke-width="1.5"/>
+                    </g>
+                </svg>
+            </div>
+        </section>
+
+        <!-- Step 1: Lesson Input Studio -->
+        <section class="bg-white rounded-[24px] p-5 sm:p-7 shadow-card border border-purple-100/80">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-2xl bg-studio-primary text-white font-black flex items-center justify-center text-sm shadow-sm">1</span>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-black text-studio-ink">أدخل الدرس أو ارفع صورته</h3>
+                        <p class="text-xs text-slate-400 font-semibold">يدعم النصوص العربية وصور صفحات الكتب والملخصات</p>
+                    </div>
+                </div>
+
+                <!-- Mode Switcher -->
+                <div class="flex bg-studio-bg p-1.5 rounded-2xl w-full sm:w-auto border border-purple-100">
+                    <button id="mode-btn-text" onclick="setInputMode('text')" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-studio-primary shadow-sm transition">
+                        <i class="fa-solid fa-pen-nib ml-1.5"></i> نص الدرس
+                    </button>
+                    <button id="mode-btn-file" onclick="setInputMode('file')" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-slate-500 hover:text-studio-ink transition">
+                        <i class="fa-solid fa-camera ml-1.5"></i> صورة / ملف
+                    </button>
+                </div>
+            </div>
+
+            <!-- Text Area Mode -->
+            <div id="input-area-text">
+                <textarea id="lesson-textarea" rows="5" placeholder="اكتب أو الصق فقرة من درسك هنا... وسيحولها الذكاء الاصطناعي فوراً إلى ملخص وأسئلة داخل اللعبة!"
+                    class="w-full rounded-2xl border-2 border-purple-100 focus:border-studio-primary focus:ring-4 focus:ring-purple-50 p-4 text-sm sm:text-base text-slate-800 placeholder-slate-400 outline-none transition resize-none leading-relaxed bg-studio-bg/40"></textarea>
+            </div>
+
+            <!-- File / Image Upload Mode -->
+            <div id="input-area-file" class="hidden space-y-4">
+                <label for="lesson-file-input" class="border-2 border-dashed border-purple-300 hover:border-studio-primary bg-studio-primarySoft/30 hover:bg-studio-primarySoft/60 rounded-2xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition">
+                    <div class="w-14 h-14 rounded-2xl bg-white text-studio-primary shadow-sm flex items-center justify-center text-2xl mb-3">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <p class="font-black text-studio-ink text-sm sm:text-base">اضغط لرفع صورة صفحة الكتاب (JPG, PNG) أو ملف (PDF, TXT)</p>
+                    <p class="text-xs text-slate-500 mt-1">يقوم الذكاء الاصطناعي بقراءة الصورة واستخراج الأسئلة تلقائياً</p>
+                    <input id="lesson-file-input" type="file" accept="image/*,.txt,.md,.pdf" class="hidden" onchange="onFileSelected(event)">
+                </label>
+
+                <div id="uploaded-card" class="hidden bg-studio-bg border border-purple-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <img id="uploaded-thumb" src="" alt="معاينة" class="w-14 h-14 object-cover rounded-xl border border-purple-200 hidden">
+                        <div id="uploaded-doc-icon" class="w-14 h-14 rounded-xl bg-purple-100 text-studio-primary flex items-center justify-center text-xl hidden">
+                            <i class="fa-solid fa-file-lines"></i>
+                        </div>
+                        <div class="truncate">
+                            <p id="uploaded-filename" class="font-extrabold text-sm text-studio-ink truncate">ملف الدرس</p>
+                            <p class="text-xs text-emerald-600 font-bold"><i class="fa-solid fa-circle-check ml-1"></i> جاهز للتحليل وتوليد اللعبة</p>
+                        </div>
+                    </div>
+                    <button onclick="removeUploadedFile()" class="w-10 h-10 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center transition">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            </div>
+
+            <details class="mt-4 bg-studio-bg rounded-2xl border border-purple-100 p-3 text-xs font-bold text-slate-600">
+                <summary class="cursor-pointer">🔑 مفتاح Gemini (مطلوب للتحليل الذكي وقراءة الصور)</summary>
+                <input id="api-key" type="password" dir="ltr" autocomplete="off" placeholder="API key" oninput="saveKey(this.value)" class="mt-2 w-full rounded-xl border-2 border-purple-100 px-3 py-2 outline-none">
+                <p class="mt-1">احصل عليه من aistudio.google.com. يُحفظ في متصفحك فقط، فلا تُدخله على جهاز مشترك.</p>
+            </details>
+
+            <!-- Tools launcher -->
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+                <button onclick="openTools()" class="bg-studio-ink hover:bg-slate-800 text-white text-sm font-extrabold px-4 py-2.5 rounded-2xl flex items-center gap-2 transition">
+                    <i class="fa-solid fa-toolbox"></i> الأدوات
+                </button>
+                <span id="mode-badge" class="hidden bg-studio-primarySoft text-studio-primaryDark text-xs font-black px-3 py-2 rounded-2xl"></span>
+                <span id="focus-timer" class="hidden bg-rose-50 text-rose-600 text-xs font-black px-3 py-2 rounded-2xl"></span>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-2 text-xs text-slate-500 font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>توليد ذكي للملخص + 8 أسئلة تفاعلية للسباق</span>
+                </div>
+
+                <button id="ai-build-btn" onclick="buildLessonAndGame()" class="w-full sm:w-auto btn-tactile bg-studio-primary hover:bg-studio-primaryDark text-white font-black px-7 py-3.5 rounded-2xl shadow-pill flex items-center justify-center gap-2.5 text-base">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>توليد الملخص ولعبة 3D</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- AI Processing Spinner -->
+        <div id="ai-spinner-card" class="hidden bg-white rounded-[24px] p-8 shadow-card border border-purple-100 text-center space-y-3">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-studio-primarySoft text-studio-primary flex items-center justify-center text-3xl">
+                <i class="fa-solid fa-spinner fa-spin"></i>
+            </div>
+            <h4 class="text-lg font-black text-studio-ink">جاري تحليل الدرس وبناء مضمار السباق 3D...</h4>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">نستخرج الآن أهم المفاهيم ونجهز بوابات الأسئلة والنجوم لتبدأ اللعب فوراً.</p>
+        </div>
+
+        <!-- Step 2: Knowunity Summary + Launch Game CTA -->
+        <section id="workspace-output" class="space-y-6">
+            <!-- Launch Banner -->
+            <div class="bg-gradient-to-l from-amber-50 via-yellow-50 to-purple-50 border-2 border-studio-accent rounded-[24px] p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-5 shadow-glass">
+                <div class="space-y-1.5 text-center md:text-right">
+                    <span class="inline-flex items-center gap-1.5 bg-amber-400/25 text-amber-900 text-xs font-black px-3 py-1 rounded-full">
+                        <i class="fa-solid fa-bolt"></i> مضمار 3D جاهز للانطلاق
+                    </span>
+                    <h3 id="display-lesson-title" class="text-xl sm:text-2xl font-black text-studio-ink">مراحل تأثير وسائل الإعلام على الفرد</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 font-bold">
+                        يحتوي المضمار على <span id="display-q-count" class="text-studio-primary font-black">8</span> أسئلة تفاعلية + نجوم + مغناطيس نقاط!
+                    </p>
+                </div>
+
+                <button onclick="launchGame()" class="w-full md:w-auto btn-tactile-gold cta-glow bg-studio-accent hover:bg-amber-400 text-studio-ink font-black px-8 py-4 rounded-2xl flex items-center justify-center gap-3 text-lg">
+                    <span>ابدأ السباق الآن 🚀</span>
+                </button>
+            </div>
+
+            <!-- Two-Column KnowNote & Questions Preview -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Smart Summary (KnowNote) -->
+                <div class="lg:col-span-5 bg-white rounded-[24px] p-6 shadow-card border border-purple-100/80 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-black text-studio-ink text-lg flex items-center gap-2">
+                            <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-lightbulb"></i></span>
+                            ملخص KnowNote
+                        </h4>
+                        <button onclick="copySummaryToClipboard()" class="text-xs bg-studio-bg hover:bg-purple-100 text-studio-ink font-extrabold px-3 py-1.5 rounded-xl transition">
+                            <i class="fa-regular fa-copy ml-1"></i> نسخ
+                        </button>
+                    </div>
+                    <div id="summary-bullets" class="space-y-2.5 bg-studio-bg/70 p-4 rounded-2xl border border-purple-100/60 text-sm text-slate-700 leading-relaxed">
+                        <!-- Summary bullets rendered here -->
+                    </div>
+                </div>
+
+                <!-- Question Bank -->
+                <div class="lg:col-span-7 bg-white rounded-[24px] p-6 shadow-card border border-purple-100/80 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-black text-studio-ink text-lg flex items-center gap-2">
+                            <span class="w-9 h-9 rounded-xl bg-studio-primarySoft text-studio-primary flex items-center justify-center"><i class="fa-solid fa-layer-group"></i></span>
+                            أسئلة بوابات السباق
+                        </h4>
+                        <span class="text-xs text-slate-400 font-bold">اختر المسار الصحيح أثناء الجري</span>
+                    </div>
+                    <div id="questions-cards" class="space-y-3 max-h-[340px] overflow-y-auto pl-1">
+                        <!-- Questions rendered here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Tools sheet -->
+    <div id="tools-sheet" class="hidden fixed inset-0 z-[90] bg-black/60 items-end sm:items-center justify-center" onclick="if(event.target===this)closeTools()">
+        <div class="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto bg-[#0B0B1E] text-white rounded-t-[28px] sm:rounded-[28px] border border-white/10 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-black">الأدوات</h3>
+                <button onclick="closeTools()" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="tools-groups" class="space-y-5"></div>
+        </div>
+    </div>
+
+    <!-- AI tutor whiteboard -->
+    <div id="tutor" role="dialog" aria-label="سبورة المعلّم">
+        <div class="tb-head">
+            <span>🎓 سبورة المعلّم</span>
+            <span style="display:flex;align-items:center;gap:8px"><span id="tb-time" style="font-size:14px" dir="ltr">00:00</span>
+            <button class="tb-btn" onclick="tutorReplay()" aria-label="إعادة الشرح"><i class="fa-solid fa-rotate-right"></i></button></span>
+        </div>
+        <div class="tb-stage">
+            <div class="tb-top">
+                <div id="tb-avatar"><div class="tb-face">👀</div></div>
+                <button id="tb-pause" class="tb-btn" onclick="tutorPause()" aria-label="إيقاف مؤقت"><i class="fa-solid fa-pause"></i></button>
+                <button id="tb-sound" class="tb-btn" onclick="tutorMute()" aria-label="الصوت"><i class="fa-solid fa-volume-high"></i></button>
+                <button class="tb-btn" style="margin-left:auto" onclick="closeTutor()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="tb-scroll"><div id="tb-board"></div></div>
+            <button class="tb-btn" style="position:absolute;bottom:14px;left:14px" onclick="tutorChat()" aria-label="اسأل المعلّم"><i class="fa-solid fa-comments"></i></button>
+        </div>
+        <form id="tb-chat" onsubmit="tutorAsk(event)">
+            <input id="tb-q" placeholder="اسأل المعلّم عن الدرس..." autocomplete="off">
+            <button class="tb-btn" aria-label="إرسال"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+    </div>
+
+    <!-- Tool result modal -->
+    <div id="tool-modal" class="hidden fixed inset-0 z-[95] bg-black/60 items-end sm:items-center justify-center" onclick="if(event.target===this)closeToolModal()">
+        <div class="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-t-[28px] sm:rounded-[28px] p-5 sm:p-7">
+            <div class="flex items-center justify-between mb-4 gap-3">
+                <h3 id="tool-modal-title" class="text-lg sm:text-xl font-black text-studio-ink"></h3>
+                <button onclick="closeToolModal()" class="w-10 h-10 shrink-0 rounded-full bg-studio-bg hover:bg-purple-100 text-studio-ink"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="tool-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FULLSCREEN 3D SUBWAY SURFERS GAME ARENA                               -->
+    <!-- ===================================================================== -->
+    <div id="game-arena">
+        <!-- Top Game HUD -->
+        <div class="absolute top-0 inset-x-0 z-20 p-3 sm:p-5 flex items-center justify-between pointer-events-none">
+            <!-- Left Controls: Exit & Mute -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button onclick="quitGame()" class="bg-white/90 hover:bg-white text-studio-ink font-black px-3.5 py-2 rounded-2xl shadow-md border border-slate-200/80 text-xs sm:text-sm flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-arrow-right"></i>
+                    <span>خروج</span>
+                </button>
+                <button id="mute-btn" onclick="toggleAudioMute()" class="bg-white/90 hover:bg-white text-studio-primary w-10 h-10 rounded-2xl shadow-md border border-slate-200/80 flex items-center justify-center transition">
+                    <i class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+
+            <!-- Center Status Pill: Hearts, Combo, Magnet Timer -->
+            <div class="flex items-center gap-2.5 bg-white/90 backdrop-blur-md px-4 py-2 rounded-2xl shadow-md border border-purple-100">
+                <div id="hud-hearts" class="flex items-center gap-1 text-rose-500 text-base sm:text-lg">
+                    <i class="fa-solid fa-heart"></i>
+                    <i class="fa-solid fa-heart"></i>
+                    <i class="fa-solid fa-heart"></i>
+                </div>
+                <span id="hud-combo" class="hidden bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm">x2</span>
+                <span id="hud-magnet" class="hidden bg-indigo-600 text-white text-xs font-black px-2 py-0.5 rounded-full">
+                    <i class="fa-solid fa-magnet"></i>
+                </span>
+                <div class="h-4 w-[1px] bg-slate-200"></div>
+                <div class="text-xs sm:text-sm font-black text-studio-primary flex items-center gap-1">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span id="hud-correct-count">0</span>
+                </div>
+            </div>
+
+            <!-- Right Score Pill -->
+            <div class="flex items-center gap-2 bg-studio-ink text-white px-4 py-2 rounded-2xl shadow-md">
+                <i class="fa-solid fa-star text-studio-accent"></i>
+                <span id="hud-points" class="font-black text-base sm:text-lg tabular-nums">0</span>
+            </div>
+        </div>
+
+        <!-- Mobile-Crystal-Clear Top Question HUD Banner (Appears alongside the 3D Question Board) -->
+        <div id="hud-question-banner" class="hidden absolute top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 w-11/12 max-w-xl pointer-events-none transition-all duration-300">
+            <div class="bg-white/95 backdrop-blur-md border-2 border-studio-primary rounded-2xl p-3 sm:p-4 shadow-xl text-center">
+                <span class="inline-block bg-studio-primarySoft text-studio-primary text-[11px] font-black px-2.5 py-0.5 rounded-full mb-1">
+                    اختر البوابة الصحيحة في الأسفل 👇
+                </span>
+                <p id="hud-question-text" class="text-sm sm:text-lg font-black text-studio-ink leading-snug"></p>
+            </div>
+        </div>
+
+        <!-- Instant Answer Feedback Toast -->
+        <div id="hud-answer-toast" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-30 px-6 py-3 rounded-2xl font-black text-sm sm:text-base shadow-2xl text-center max-w-md w-11/12"></div>
+
+        <!-- Floating Score Container -->
+        <div id="floaters-layer" class="absolute inset-0 pointer-events-none z-25 overflow-hidden"></div>
+
+        <!-- Three.js WebGL Viewport -->
+        <div id="three-mount"></div>
+
+        <!-- Swipe Gesture Hint -->
+        <div id="swipe-tutorial" class="absolute bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-studio-ink/80 text-white text-xs font-extrabold px-4 py-2 rounded-full backdrop-blur-sm transition-opacity duration-500">
+            اسحب يمين/يسار لتغيير المسار • للأعلى للقفز • للأسفل للانزلاق
+        </div>
+
+        <!-- Responsive On-Screen D-Pad Controls -->
+        <div class="absolute bottom-4 inset-x-0 z-20 px-4 flex justify-center pointer-events-none">
+            <div class="flex items-center gap-2.5 sm:gap-3 pointer-events-auto bg-white/85 backdrop-blur-md p-2 rounded-3xl shadow-xl border border-white">
+                <button ontouchstart="triggerInput('right'); event.preventDefault();" onclick="triggerInput('right')"
+                    class="w-13 h-13 sm:w-14 sm:h-14 p-3.5 rounded-2xl bg-studio-primary active:bg-studio-primaryDark text-white text-lg shadow-md flex items-center justify-center">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+                <button ontouchstart="triggerInput('jump'); event.preventDefault();" onclick="triggerInput('jump')"
+                    class="px-4 h-13 sm:h-14 py-2 rounded-2xl bg-studio-accent active:bg-amber-500 text-studio-ink font-black text-xs shadow-md flex flex-col items-center justify-center">
+                    <i class="fa-solid fa-arrow-up text-base"></i>
+                    <span>اقفز</span>
+                </button>
+                <button ontouchstart="triggerInput('slide'); event.preventDefault();" onclick="triggerInput('slide')"
+                    class="px-4 h-13 sm:h-14 py-2 rounded-2xl bg-emerald-500 active:bg-emerald-600 text-white font-black text-xs shadow-md flex flex-col items-center justify-center">
+                    <i class="fa-solid fa-arrow-down text-base"></i>
+                    <span>انزلق</span>
+                </button>
+                <button ontouchstart="triggerInput('left'); event.preventDefault();" onclick="triggerInput('left')"
+                    class="w-13 h-13 sm:w-14 sm:h-14 p-3.5 rounded-2xl bg-studio-primary active:bg-studio-primaryDark text-white text-lg shadow-md flex items-center justify-center">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- END-OF-RUN STUDY MASTERY REPORT MODAL                             -->
+        <!-- ================================================================= -->
+        <div id="mastery-modal" class="hidden absolute inset-0 z-40 bg-studio-ink/75 backdrop-blur-md flex items-center justify-center p-4">
+            <div class="bg-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-5 text-center max-h-[90vh] overflow-y-auto">
+                <div class="w-20 h-20 mx-auto rounded-3xl bg-amber-100 flex items-center justify-center text-4xl shadow-inner">
+                    🏆
+                </div>
+                <div>
+                    <h3 id="report-headline" class="text-2xl font-black text-studio-ink">تقرير إتقان الدرس</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 font-bold mt-1">أداء رائع في مضمار المذاكرة التفاعلي!</p>
+                </div>
+
+                <!-- 4 Key Mastery Metrics -->
+                <div class="grid grid-cols-4 gap-2 bg-studio-bg p-3.5 rounded-2xl border border-purple-100">
+                    <div>
+                        <p class="text-[11px] text-slate-500 font-bold">النقاط</p>
+                        <p id="rep-score" class="text-lg font-black text-studio-primary">0</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500 font-bold">النجوم</p>
+                        <p id="rep-stars" class="text-lg font-black text-amber-500">0</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500 font-bold">الدقة</p>
+                        <p id="rep-accuracy" class="text-lg font-black text-emerald-600">0%</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500 font-bold">أعلى كومبو</p>
+                        <p id="rep-combo" class="text-lg font-black text-indigo-600">x1</p>
+                    </div>
+                </div>
+
+                <!-- Missed Questions Quick Review -->
+                <div id="rep-missed-section" class="hidden text-right space-y-2">
+                    <p class="text-xs font-black text-rose-600 flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-open"></i> راجع الأسئلة التي أخطأت فيها لتثبيت المعلومة:
+                    </p>
+                    <div id="rep-missed-list" class="space-y-2 max-h-40 overflow-y-auto text-xs"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button onclick="launchGame()" class="flex-1 btn-tactile bg-studio-primary hover:bg-studio-primaryDark text-white font-black py-3.5 rounded-2xl shadow-pill">
+                        <i class="fa-solid fa-rotate-right ml-1.5"></i> العب مجدداً
+                    </button>
+                    <button onclick="quitGame()" class="flex-1 bg-studio-bg hover:bg-purple-100 text-studio-ink font-black py-3.5 rounded-2xl transition">
+                        العودة للملخص
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. LESSON PRESETS & APPLICATION STATE
+        // =========================================================================
+        const PRESET_LESSONS = {
+            media: {
+                title: "مراحل تأثير وسائل الإعلام على الفرد",
+                rawText: "يمر تأثير وسائل الإعلام على الفرد بثلاث مراحل رئيسية متتالية: أولاً المرحلة المعرفية، وهي المرحلة التي تتعلق بالمعلومات والمعارف والبيانات التي يستقبلها الفرد ويدركها من الرسالة الإعلامية. ثانياً المرحلة الوجدانية أو العاطفية، حيث تتكون لدى الفرد اتجاهات ومشاعر وميول إيجابية أو سلبية نحو الموضوع. ثالثاً المرحلة السلوكية، وهي مرحلة اتخاذ القرار والفعل الظاهر وتطبيق السلوك المكتسب في الواقع.",
+                summary: [
+                    "يمر التأثير الإعلامي بثلاث مراحل متدرجة: المعرفية، ثم الوجدانية، ثم السلوكية.",
+                    "المرحلة المعرفية: تختص باستقبال المعلومات والمعارف والأفكار الجديدة.",
+                    "المرحلة الوجدانية: ترتبط بتكوين المشاعر والاتجاهات والميول لدى الجمهور.",
+                    "المرحلة السلوكية: تمثل الاستجابة الفعلية واتخاذ القرار وتغيير السلوك."
+                ],
+                questions: [
+                    { question: "أي مرحلة من تأثير الإعلام تتعلق بالمعلومات والمعارف التي يستقبلها الفرد؟", options: ["المرحلة المعرفية", "المرحلة السلوكية", "المرحلة الوجدانية"], correctIndex: 0 },
+                    { question: "في أي مرحلة تتكون المشاعر والميول والاتجاهات نحو الرسالة الإعلامية؟", options: ["المرحلة السلوكية", "المرحلة الوجدانية", "مرحلة النسيان"], correctIndex: 1 },
+                    { question: "ما هي المرحلة التي تعبر عن الفعل الظاهر واتخاذ القرار التطبيقي؟", options: ["المرحلة المعرفية", "المرحلة التمهيدية", "المرحلة السلوكية"], correctIndex: 2 },
+                    { question: "كم عدد المراحل الرئيسية لتأثير وسائل الإعلام على الفرد؟", options: ["3 مراحل", "5 مراحل", "مرحلتان فقط"], correctIndex: 0 },
+                    { question: "ما هو الترتيب الصحيح لمراحل التأثير الإعلامي؟", options: ["سلوكي ثم معرفي", "معرفي ثم وجداني ثم سلوكي", "وجداني ثم معرفي"], correctIndex: 1 },
+                    { question: "إدراك البيانات وفهم الرسالة الإعلامية يندرج ضمن المرحلة:", options: ["المعرفية", "السلوكية", "العاطفية"], correctIndex: 0 },
+                    { question: "تطبيق السلوك المكتسب في الحياة اليومية يمثل المرحلة:", options: ["الوجدانية", "السلوكية", "المعرفية"], correctIndex: 1 },
+                    { question: "أي مرحلة تسبق المرحلة السلوكية مباشرة؟", options: ["المرحلة الوجدانية", "المرحلة المعرفية", "المرحلة النهائية"], correctIndex: 0 }
+                ]
+            },
+            science: {
+                title: "كواكب المجموعة الشمسية",
+                rawText: "تتكون المجموعة الشمسية من الشمس وثمانية كواكب تدور حولها في مدارات محددة. يُعد عطارد أقرب الكواكب إلى الشمس وأصغرها حجماً، بينما كوكب الزهرة هو الأكثر سخونة بسبب غلافه الجوي الكثيف. الأرض هو الكوكب الوحيد المعروف بوجود الحياة والماء السائل عليه. المشتري هو أكبر كواكب المجموعة الشمسية على الإطلاق، ويتميز زحل بحلقاته الجليدية الرائعة.",
+                summary: [
+                    "تضم المجموعة الشمسية 8 كواكب تدور حول الشمس في مدارات إهليلجية.",
+                    "عطارد هو أقرب كوكب للشمس، بينما الزهرة هو الأعلى حرارة.",
+                    "كوكب الأرض يتميز بوجود الماء السائل والحياة.",
+                    "المشتري هو عملاق الكواكب حجماً، وزحل يشتهر بحلقاته الجليدية."
+                ],
+                questions: [
+                    { question: "ما هو أقرب كوكب إلى الشمس وأصغرها حجماً؟", options: ["عطارد", "المريخ", "زحل"], correctIndex: 0 },
+                    { question: "أي كوكب يُعد الأكثر سخونة في المجموعة الشمسية؟", options: ["عطارد", "الزهرة", "نبتون"], correctIndex: 1 },
+                    { question: "ما هو أكبر كواكب المجموعة الشمسية حجماً؟", options: ["الأرض", "زحل", "المشتري"], correctIndex: 2 },
+                    { question: "بماذا يتميز كوكب زحل بشكل واضح؟", options: ["حلقاته الجليدية", "لونه الأحمر", "صغر حجمه"], correctIndex: 0 },
+                    { question: "كم عدد كواكب المجموعة الشمسية؟", options: ["9 كواكب", "8 كواكب", "7 كواكب"], correctIndex: 1 },
+                    { question: "أي كوكب يحتوي على الماء السائل والحياة؟", options: ["الزهرة", "المشتري", "الأرض"], correctIndex: 2 }
+                ]
+            }
+        };
+
+        let currentLesson = JSON.parse(JSON.stringify(PRESET_LESSONS.media));
+        let inputMode = 'text';
+        let fileBase64 = null;
+        let fileMime = null;
+        let isMuted = false;
+
+        // =========================================================================
+        // 2. STUDIO UI FUNCTIONS
+        // =========================================================================
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-studio-ink text-white border-studio-primary',
+                success: 'bg-emerald-600 text-white border-emerald-300',
+                error: 'bg-rose-600 text-white border-rose-300'
+            };
+            el.className = `${styles[type] || styles.info} border-r-4 px-4 py-3 rounded-2xl shadow-xl text-sm font-extrabold transition-all duration-300`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-10px)';
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function setInputMode(mode) {
+            inputMode = mode;
+            const bText = document.getElementById('mode-btn-text');
+            const bFile = document.getElementById('mode-btn-file');
+            const aText = document.getElementById('input-area-text');
+            const aFile = document.getElementById('input-area-file');
+
+            if (mode === 'text') {
+                bText.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-studio-primary shadow-sm transition";
+                bFile.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-slate-500 hover:text-studio-ink transition";
+                aText.classList.remove('hidden');
+                aFile.classList.add('hidden');
+            } else {
+                bFile.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-studio-primary shadow-sm transition";
+                bText.className = "flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-slate-500 hover:text-studio-ink transition";
+                aFile.classList.remove('hidden');
+                aText.classList.add('hidden');
+            }
+        }
+
+        function onFileSelected(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const card = document.getElementById('uploaded-card');
+            const thumb = document.getElementById('uploaded-thumb');
+            const icon = document.getElementById('uploaded-doc-icon');
+            document.getElementById('uploaded-filename').textContent = file.name;
+            card.classList.remove('hidden');
+
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    thumb.src = ev.target.result;
+                    thumb.classList.remove('hidden');
+                    icon.classList.add('hidden');
+                    fileBase64 = ev.target.result.split(',')[1];
+                    fileMime = file.type;
+                };
+                reader.readAsDataURL(file);
+            } else if (file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md')) {
+                fileBase64 = null;
+                thumb.classList.add('hidden');
+                icon.classList.remove('hidden');
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    document.getElementById('lesson-textarea').value = ev.target.result;
+                    setInputMode('text');
+                    showToast("تمت قراءة محتوى الملف النصي بنجاح!", "success");
+                };
+                reader.readAsText(file);
+            } else {
+                thumb.classList.add('hidden');
+                icon.classList.remove('hidden');
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    fileBase64 = ev.target.result.split(',')[1];
+                    fileMime = file.type || 'application/pdf';
+                    showToast("تم إرفاق المستند بنجاح!", "success");
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function removeUploadedFile() {
+            document.getElementById('lesson-file-input').value = '';
+            document.getElementById('uploaded-card').classList.add('hidden');
+            fileBase64 = null;
+            fileMime = null;
+        }
+
+        function loadPreset(key) {
+            currentLesson = JSON.parse(JSON.stringify(PRESET_LESSONS[key]));
+            document.getElementById('lesson-textarea').value = currentLesson.rawText;
+            setInputMode('text');
+            renderStudioOutput();
+            showToast(`تم تحميل "${currentLesson.title}"! اضغط ابدأ السباق 🚀`, "success");
+        }
+
+        function copySummaryToClipboard() {
+            const text = currentLesson.summary.map(item => "• " + item).join("\n");
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast("تم نسخ ملخص KnowNote إلى الحافظة!", "success");
+        }
+
+        function renderStudioOutput() {
+            document.getElementById('display-lesson-title').textContent = currentLesson.title;
+            document.getElementById('display-q-count').textContent = currentLesson.questions.length;
+
+            document.getElementById('summary-bullets').innerHTML = currentLesson.summary.map(s => `
+                <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-studio-primarySoft text-studio-primary font-black text-xs flex items-center justify-center shrink-0 mt-0.5">✓</span>
+                    <p class="font-bold text-slate-700">${esc(s)}</p>
+                </div>
+            `).join('');
+
+            document.getElementById('questions-cards').innerHTML = currentLesson.questions.map((q, idx) => `
+                <div class="p-3.5 rounded-2xl bg-studio-bg/60 border border-purple-100/80 space-y-2">
+                    <p class="font-extrabold text-xs sm:text-sm text-studio-ink">
+                        <span class="text-studio-primary ml-1">س${idx + 1}:</span> ${esc(q.question)}
+                    </p>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${q.options.map((opt, oIdx) => `
+                            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl ${oIdx === q.correctIndex ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-white text-slate-600 border border-slate-200'}">
+                                ${oIdx === q.correctIndex ? '✓ ' : ''}${esc(opt)}
+                            </span>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // =========================================================================
+        // 3. GEMINI AI LESSON GENERATOR (8-10 Questions + Smart Fallback)
+        // =========================================================================
+        const AI_MODEL = 'gemini-3.8-flash';
+        let apiKey = '';
+        try { apiKey = localStorage.getItem('kp-key') || ''; } catch (e) {}
+        function saveKey(v) { apiKey = v.trim(); try { localStorage.setItem('kp-key', apiKey); } catch (e) {} }
+        const aiURL = () => `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        async function fetchWithBackoff(url, options, retries = 3) {
+            let wait = 1000;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const res = await fetch(url, options);
+                    if (res.ok) return await res.json();
+                } catch (err) {}
+                await new Promise(r => setTimeout(r, wait));
+                wait *= 2;
+            }
+            throw new Error("Network/API error");
+        }
+
+        async function buildLessonAndGame() {
+            const useFile = inputMode === 'file' && !!fileBase64;
+            const rawText = useFile ? '' : document.getElementById('lesson-textarea').value.trim();
+            if (!rawText && !useFile) {
+                showToast("يرجى كتابة نص الدرس أو رفع صورة أولاً!", "error");
+                return;
+            }
+
+            const spinner = document.getElementById('ai-spinner-card');
+            const output = document.getElementById('workspace-output');
+            const btn = document.getElementById('ai-build-btn');
+
+            spinner.classList.remove('hidden');
+            output.classList.add('opacity-40', 'pointer-events-none');
+            btn.disabled = true;
+
+            const systemPrompt = `أنت خبير تعليمي في منصة Knowunity. حلل محتوى الدرس المرفق (نص أو صورة) وأنشئ باللغة العربية:
+1. عنوان قصير وجذاب للدرس (title).
+2. ملخص مركز من 4 نقاط واضحة ومفيدة (summary).
+3. من 8 إلى 10 أسئلة اختيار من متعدد دقيقة وممتعة تغطي كامل الدرس (questions)، بحيث يحتوي كل سؤال على 3 خيارات قصيرة وواضحة جداً لتناسب عرضها على 3 بوابات في لعبة سباق، مع تحديد مؤشر الإجابة الصحيحة correctIndex (0 أو 1 أو 2).`;
+
+            const userParts = [];
+            if (rawText) userParts.push({ text: `حلل هذا الدرس وأنشئ الملخص و 8 أسئلة:\n${rawText}` });
+            else userParts.push({ text: "اقرأ محتوى هذه الصورة التعليمية وحولها إلى ملخص ذكي و 8 أسئلة اختيار من متعدد." });
+
+            if (useFile) {
+                userParts.push({ inlineData: { mimeType: fileMime, data: fileBase64 } });
+            }
+
+            const payload = {
+                contents: [{ role: "user", parts: userParts }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            title: { type: "STRING" },
+                            summary: { type: "ARRAY", items: { type: "STRING" } },
+                            questions: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        question: { type: "STRING" },
+                                        options: { type: "ARRAY", items: { type: "STRING" } },
+                                        correctIndex: { type: "INTEGER" }
+                                    },
+                                    required: ["question", "options", "correctIndex"]
+                                }
+                            }
+                        },
+                        required: ["title", "summary", "questions"]
+                    }
+                }
+            };
+
+            const endpoint = aiURL();
+
+            try {
+                const data = await fetchWithBackoff(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const jsonStr = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonStr) throw new Error("Empty payload");
+
+                const parsed = JSON.parse(jsonStr);
+                if (!parsed.questions || parsed.questions.length === 0) throw new Error("No questions");
+
+                parsed.questions = parsed.questions.map(q => ({
+                    question: q.question,
+                    options: (q.options || []).slice(0, 3),
+                    correctIndex: Math.min(Math.max(0, q.correctIndex || 0), 2)
+                }));
+                parsed.rawText = rawText || parsed.summary.join('\n');
+                currentLesson = parsed;
+                renderStudioOutput();
+                showToast("تم تصميم الملخص وبوابات الأسئلة بنجاح! 🚀", "success");
+            } catch (e) {
+                const local = rawText ? createLocalSmartLesson(rawText) : null;
+                if (local) {
+                    currentLesson = local;
+                    renderStudioOutput();
+                    showToast("تعذّر الذكاء الاصطناعي (تحقق من المفتاح): أعددت أسئلة «أكمل الفراغ» من نصك", "info");
+                } else {
+                    showToast(rawText ? "النص قصير جداً، الصق فقرة أطول" : "قراءة الصورة أو الملف تحتاج مفتاح Gemini صالحاً واتصالاً بالإنترنت", "error");
+                }
+            } finally {
+                spinner.classList.add('hidden');
+                output.classList.remove('opacity-40', 'pointer-events-none');
+                btn.disabled = false;
+            }
+        }
+
+        // Offline analysis: fill-in-the-blank questions built only from the user's own text
+        function createLocalSmartLesson(text) {
+            const sentences = text.split(/[.\n!؟?؛]+/).map(x => x.trim()).filter(x => x.length > 10);
+            const clean = w => w.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+            const vocab = [...new Set(text.split(/\s+/).map(clean).filter(w => w.length > 3))];
+            if (!sentences.length || vocab.length < 3) return null;
+            const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+            const questions = [], used = new Set();
+            for (let round = 0; round < 3 && questions.length < 8; round++) {
+                sentences.forEach(sentence => {
+                    if (questions.length >= 8) return;
+                    const words = sentence.split(/\s+/);
+                    const ans = words.map(clean).filter(w => w.length > 3 && !used.has(w)).sort((a, b) => b.length - a.length)[0];
+                    if (!ans || words.length < 3) return;
+                    used.add(ans);
+                    const others = shuffle(vocab.filter(w => w !== ans && !sentence.includes(w))).slice(0, 2);
+                    if (others.length < 2) return;
+                    const options = shuffle([ans, ...others]);
+                    const i = words.findIndex(w => clean(w) === ans);
+                    const around = words.slice(Math.max(0, i - 6), i).concat('.....', words.slice(i + 1, i + 7)).join(' ');
+                    questions.push({ question: 'أكمل: ' + around, options, correctIndex: options.indexOf(ans) });
+                });
+            }
+            if (!questions.length) return null;
+            return { title: sentences[0].split(/\s+/).slice(0, 5).join(' '), rawText: text, summary: sentences.slice(0, 4), questions };
+        }
+
+        // =========================================================================
+        // 3B. STUDY TOOLS PANEL (Whiteboard, YouTube, Response Modes, Practice, Prepare)
+        // =========================================================================
+        const TOOL_GROUPS = [
+            { title: 'أدوات', items: [
+                { id: 'tutor', label: 'اشرح على السبورة', icon: 'fa-person-chalkboard', color: '#A78BFA' },
+                { id: 'whiteboard', label: 'السبورة', icon: 'fa-chalkboard', color: '#fff' },
+                { id: 'upload', label: 'رفع ملف', icon: 'fa-paperclip', color: '#fff' },
+                { id: 'youtube', label: 'يوتيوب', icon: 'fa-circle-play', color: '#fff' }
+            ]},
+            { title: 'وضع الاستجابة', mode: true, items: [
+                { id: 'coach', label: 'درّبني', icon: 'fa-graduation-cap', color: '#fff' },
+                { id: 'solve', label: 'حلّها', icon: 'fa-bolt', color: '#fff' },
+                { id: 'lock', label: 'ركّز', icon: 'fa-lock', color: '#fff' }
+            ]},
+            { title: 'تدرّب للاختبارات', items: [
+                { id: 'quiz', label: 'اختبار سريع', icon: 'fa-clipboard-question', color: '#F472B6' },
+                { id: 'flashcards', label: 'بطاقات', icon: 'fa-clone', color: '#34D399' },
+                { id: 'vocab', label: 'مفردات', icon: 'fa-book-open', color: '#A78BFA' },
+                { id: 'test', label: 'اختبار تجريبي', icon: 'fa-list-check', color: '#60A5FA' }
+            ]},
+            { title: 'جهّز لدروسك', items: [
+                { id: 'notes', label: 'ملاحظات دراسية', icon: 'fa-note-sticky', color: '#34D399' },
+                { id: 'essay', label: 'مقال', icon: 'fa-pen-fancy', color: '#FB923C' },
+                { id: 'summary', label: 'ملخص', icon: 'fa-file-lines', color: '#FB923C' },
+                { id: 'explain', label: 'اشرح لي', icon: 'fa-lightbulb', color: '#60A5FA' },
+                { id: 'visual', label: 'خريطة ذهنية', icon: 'fa-diagram-project', color: '#60A5FA' }
+            ]}
+        ];
+        const MODE_INFO = {
+            coach: { name: 'درّبني', rule: 'اعمل كمدرّب: لا تُعطِ الإجابة النهائية مباشرة، بل قدّم تلميحات وأسئلة توجيهية قصيرة.' },
+            solve: { name: 'حلّها', rule: 'قدّم الحلول والإجابات كاملة ومباشرة مع شرح موجز للخطوات.' },
+            lock:  { name: 'ركّز', rule: 'تركيز صارم: اختصر بشدة، بدون مقدمات أو حشو، نقاط قصيرة فقط.' }
+        };
+        let responseMode = null, focusInterval = null, toolState = {};
+        const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+        function openTools() { renderToolGroups(); document.getElementById('tools-sheet').classList.replace('hidden', 'flex'); }
+        function closeTools() { document.getElementById('tools-sheet').classList.replace('flex', 'hidden'); }
+        function closeToolModal() { document.getElementById('tool-modal').classList.replace('flex', 'hidden'); }
+        function openToolModal(title, html) {
+            document.getElementById('tool-modal-title').textContent = title;
+            document.getElementById('tool-modal-body').innerHTML = html;
+            document.getElementById('tool-modal').classList.replace('hidden', 'flex');
+        }
+
+        function renderToolGroups() {
+            document.getElementById('tools-groups').innerHTML = TOOL_GROUPS.map(g => `
+                <div>
+                    <h4 class="text-base font-black mb-2.5">${g.title}</h4>
+                    <div class="flex flex-wrap gap-2">
+                        ${g.items.map(t => `
+                            <button onclick="pickTool('${t.id}')" class="px-4 py-3 rounded-full text-sm font-extrabold flex items-center gap-2 transition ${g.mode && responseMode === t.id ? 'bg-studio-primary ring-2 ring-white/70' : 'bg-white/10 hover:bg-white/20'}">
+                                <i class="fa-solid ${t.icon}" style="color:${t.color}"></i> ${t.label}
+                            </button>`).join('')}
+                    </div>
+                </div>`).join('');
+        }
+
+        function setResponseMode(id) {
+            responseMode = responseMode === id ? null : id;
+            clearInterval(focusInterval);
+            const badge = document.getElementById('mode-badge'), timer = document.getElementById('focus-timer');
+            timer.classList.add('hidden');
+            badge.classList.toggle('hidden', !responseMode);
+            if (responseMode) badge.textContent = 'وضع: ' + MODE_INFO[responseMode].name;
+            if (responseMode === 'lock') {
+                let left = 25 * 60;
+                timer.classList.remove('hidden');
+                const tick = () => {
+                    timer.innerHTML = `<i class="fa-solid fa-lock ml-1"></i> ${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+                    if (left-- <= 0) { clearInterval(focusInterval); timer.classList.add('hidden'); showToast('انتهت جلسة التركيز! خذ استراحة 🎉', 'success'); }
+                };
+                tick(); focusInterval = setInterval(tick, 1000);
+            }
+            renderToolGroups();
+            showToast(responseMode ? `تم تفعيل وضع «${MODE_INFO[responseMode].name}»` : 'تم إلغاء وضع الاستجابة', 'info');
+        }
+
+        function pickTool(id) {
+            if (MODE_INFO[id]) return setResponseMode(id);
+            closeTools();
+            if (id === 'upload') { setInputMode('file'); document.getElementById('lesson-file-input').click(); }
+            else if (id === 'tutor') openTutor();
+            else if (id === 'whiteboard') openWhiteboard();
+            else if (id === 'youtube') openYouTube();
+            else runStudyTool(id);
+        }
+
+        // ---------- AI tutor whiteboard ----------
+        const tutor = { steps: [], i: 0, paused: false, muted: false, timer: null, clock: null, secs: 0, run: 0 };
+        const $t = id => document.getElementById(id);
+
+        function lessonSteps(l) {
+            const rows = l.summary.map(s => {
+                const k = s.indexOf(':');
+                return k > 0 ? [s.slice(0, k), s.slice(k + 1).trim()] : null;
+            });
+            const pairs = rows.filter(Boolean), plain = l.summary.filter((_, i) => !rows[i]);
+            const steps = [{ type: 'box', title: l.title, sub: 'درس اليوم', say: 'لنبدأ درس ' + l.title }];
+            plain.forEach(p => steps.push({ type: 'box', title: p, say: p }));
+            if (pairs.length) steps.push({ type: 'table', head: ['المفهوم', 'الفكرة الرئيسية'], rows: pairs, say: pairs.map(r => r.join('، ')).join('. ') });
+            const q = l.questions[0];
+            if (q) steps.push({ type: 'box', title: q.question, sub: 'فكّر ثم اسألني عن الإجابة', say: 'سؤال للتفكير. ' + q.question });
+            return steps;
+        }
+
+        function stepHTML(s) {
+            if (s.type === 'table' && Array.isArray(s.rows)) return `<table class="tb-table"><tr>${(s.head || ['المفهوم', 'الفكرة']).map(h => `<th>${esc(h)}</th>`).join('')}</tr>${s.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+            return `<div class="tb-box">${esc(s.title)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</div>`;
+        }
+
+        function tutorAdd(html) {
+            const el = document.createElement('div');
+            el.className = 'tb-item'; el.innerHTML = html;
+            $t('tb-board').appendChild(el);
+            $t('tb-scroll').scrollTo({ top: $t('tb-scroll').scrollHeight, behavior: 'smooth' });
+            return el;
+        }
+
+        function tutorStopVoice() {
+            tutor.run++;
+            clearTimeout(tutor.timer);
+            if (window.speechSynthesis) speechSynthesis.cancel();
+            $t('tb-avatar').classList.remove('talking');
+        }
+
+        function tutorSay(text, done) {
+            tutorStopVoice();
+            const run = tutor.run;
+            $t('tb-avatar').classList.add('talking');
+            let ended = false;
+            const end = () => {
+                if (ended || run !== tutor.run) return;
+                ended = true; clearTimeout(tutor.timer);
+                $t('tb-avatar').classList.remove('talking');
+                if (done) tutor.timer = setTimeout(done, 600);
+            };
+            const readTime = Math.max(2500, text.length * 75);
+            const voice = window.speechSynthesis && speechSynthesis.getVoices().find(v => v.lang.startsWith('ar'));
+            if (!tutor.muted && voice) {
+                const u = new SpeechSynthesisUtterance(text);
+                u.voice = voice; u.lang = voice.lang; u.onend = end; u.onerror = end;
+                speechSynthesis.speak(u);
+                tutor.timer = setTimeout(end, readTime * 3); // some browsers never fire onend
+            } else tutor.timer = setTimeout(end, readTime);
+        }
+
+        function tutorNext() {
+            if (tutor.paused || tutor.i >= tutor.steps.length) return;
+            const s = tutor.steps[tutor.i];
+            if (!tutor.drawn) {
+                if (tutor.i > 0 && s.type !== 'table') tutorAdd('<div class="tb-link"></div>').style.marginBottom = '22px';
+                tutorAdd(stepHTML(s)); tutor.drawn = true;
+            }
+            tutorSay(s.say || s.title || '', () => { tutor.i++; tutor.drawn = false; tutorNext(); });
+        }
+
+        function tutorSetPause(p) {
+            tutor.paused = p;
+            $t('tb-pause').innerHTML = `<i class="fa-solid fa-${p ? 'play' : 'pause'}"></i>`;
+        }
+        function tutorPause() {
+            tutorSetPause(!tutor.paused);
+            if (tutor.paused) tutorStopVoice(); else tutorNext();
+        }
+        function tutorMute() {
+            tutor.muted = !tutor.muted;
+            $t('tb-sound').innerHTML = `<i class="fa-solid fa-volume-${tutor.muted ? 'xmark' : 'high'}"></i>`;
+            if (!tutor.paused) tutorNext();
+        }
+        function tutorReplay() {
+            if (!tutor.steps.length) return;
+            tutorStopVoice(); $t('tb-board').innerHTML = '';
+            tutor.i = 0; tutor.drawn = false; tutorSetPause(false); tutorNext();
+        }
+
+        async function openTutor() {
+            tutorStopVoice();
+            const session = tutor.session = (tutor.session || 0) + 1;
+            tutor.steps = []; tutor.secs = 0; tutorSetPause(false);
+            $t('tutor').style.display = 'flex';
+            $t('tb-chat').style.display = 'none';
+            $t('tb-time').textContent = '00:00';
+            $t('tb-board').innerHTML = '<div class="tb-box">المعلّم يحضّر السبورة...</div>';
+            clearInterval(tutor.clock);
+            tutor.clock = setInterval(() => { tutor.secs++; $t('tb-time').textContent = [tutor.secs / 60, tutor.secs % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); }, 1000);
+            let steps;
+            try {
+                const d = await aiJSON(`اشرح الدرس على سبورة. أعد JSON بالشكل {"steps":[{"type":"box","title":"","sub":"","say":"جملة الشرح الصوتي"},{"type":"table","head":["",""],"rows":[["",""]],"say":""}]} من 4 إلى 6 خطوات.\nالدرس:\n${currentLesson.title}\n${currentLesson.rawText || currentLesson.summary.join('\n')}`);
+                if (!d.steps?.length) throw new Error('empty');
+                steps = d.steps;
+            } catch (e) { steps = lessonSteps(currentLesson); }
+            if (session !== tutor.session || $t('tutor').style.display === 'none') return;
+            tutor.steps = steps;
+            tutorReplay();
+        }
+
+        function closeTutor() {
+            tutorStopVoice(); clearInterval(tutor.clock);
+            $t('tutor').style.display = 'none';
+        }
+        function tutorChat() {
+            const f = $t('tb-chat');
+            f.style.display = f.style.display === 'flex' ? 'none' : 'flex';
+            if (f.style.display === 'flex') { tutorSetPause(true); tutorStopVoice(); $t('tb-q').focus(); }
+        }
+        async function tutorAsk(e) {
+            e.preventDefault();
+            const q = $t('tb-q').value.trim();
+            if (!q) return;
+            $t('tb-q').value = ''; tutorSetPause(true); tutorStopVoice();
+            tutorAdd(`<div class="tb-me">${esc(q)}</div>`);
+            const session = tutor.session;
+            let a;
+            try {
+                a = (await aiJSON(`أجب عن سؤال الطالب اعتماداً على الدرس. JSON: {"answer":""}\nالدرس: ${currentLesson.rawText || currentLesson.summary.join(' ')}\nالسؤال: ${q}`)).answer;
+                if (!a) throw new Error('empty');
+            } catch (err) {
+                const words = q.split(/\s+/).map(w => w.replace(/[؟?،.]/g, '')).filter(w => w.length > 3);
+                const score = s => words.filter(w => s.includes(w)).length;
+                const best = [...currentLesson.summary].sort((x, y) => score(y) - score(x))[0];
+                a = score(best) ? 'من ملخص الدرس: ' + best : 'لم أجد إجابة في الملخص، والذكاء الاصطناعي غير متاح الآن.';
+            }
+            if (session !== tutor.session || $t('tutor').style.display === 'none') return;
+            tutorAdd(`<div class="tb-box">${esc(a)}</div>`);
+            tutorSay(a);
+        }
+
+        // ---------- Whiteboard ----------
+        let wbDrawing = false, wbColor = '#17153B';
+        function openWhiteboard() {
+            openToolModal('السبورة', `
+                <div class="flex flex-wrap items-center gap-2 mb-3">
+                    ${['#17153B', '#6C47FF', '#EF4444', '#10B981'].map(c => `<button onclick="wbColor='${c}'" class="w-8 h-8 rounded-full border-2 border-white shadow ring-1 ring-slate-300" style="background:${c}"></button>`).join('')}
+                    <button onclick="wbColor='#FFFFFF'" class="px-3 h-8 rounded-full bg-studio-bg text-xs font-extrabold"><i class="fa-solid fa-eraser ml-1"></i> ممحاة</button>
+                    <button onclick="wbClear()" class="px-3 h-8 rounded-full bg-rose-50 text-rose-600 text-xs font-extrabold"><i class="fa-solid fa-trash-can ml-1"></i> مسح</button>
+                </div>
+                <canvas id="wb-canvas" width="640" height="420" class="w-full rounded-2xl border-2 border-purple-100 bg-white" style="touch-action:none"></canvas>
+                <button onclick="wbUse()" class="mt-4 w-full btn-tactile bg-studio-primary text-white font-black py-3 rounded-2xl"><i class="fa-solid fa-wand-magic-sparkles ml-1"></i> استخدم الرسم كدرس</button>`);
+            const cv = document.getElementById('wb-canvas'), ctx = cv.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+            cv.onpointerdown = e => { wbDrawing = true; cv.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); };
+            cv.onpointermove = e => { if (!wbDrawing) return; const [x, y] = pos(e); ctx.strokeStyle = wbColor; ctx.lineWidth = wbColor === '#FFFFFF' ? 24 : 4; ctx.lineTo(x, y); ctx.stroke(); };
+            cv.onpointerup = cv.onpointercancel = () => { wbDrawing = false; };
+        }
+        function wbClear() { const cv = document.getElementById('wb-canvas'), c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); }
+        function wbUse() {
+            const url = document.getElementById('wb-canvas').toDataURL('image/png');
+            fileBase64 = url.split(',')[1]; fileMime = 'image/png';
+            setInputMode('file');
+            document.getElementById('uploaded-filename').textContent = 'رسم السبورة';
+            const th = document.getElementById('uploaded-thumb');
+            th.src = url; th.classList.remove('hidden');
+            document.getElementById('uploaded-doc-icon').classList.add('hidden');
+            document.getElementById('uploaded-card').classList.remove('hidden');
+            closeToolModal();
+            showToast('تم إرفاق رسمك! اضغط «توليد الملخص» 🎨', 'success');
+        }
+
+        // ---------- YouTube ----------
+        function openYouTube() {
+            openToolModal('يوتيوب', `
+                <div class="flex gap-2">
+                    <input id="yt-url" dir="ltr" placeholder="https://youtube.com/watch?v=..." class="flex-1 rounded-2xl border-2 border-purple-100 focus:border-studio-primary outline-none px-4 py-3 text-sm">
+                    <button onclick="ytLoad()" class="bg-studio-primary text-white font-black px-5 rounded-2xl">عرض</button>
+                </div>
+                <div id="yt-area" class="mt-4"></div>`);
+        }
+        function ytLoad() {
+            const m = document.getElementById('yt-url').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);
+            if (!m) return showToast('رابط يوتيوب غير صحيح', 'error');
+            toolState.yt = document.getElementById('yt-url').value.trim();
+            document.getElementById('yt-area').innerHTML = `
+                <div class="aspect-video rounded-2xl overflow-hidden border border-purple-100"><iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen></iframe></div>
+                <button id="yt-go" onclick="ytToLesson()" class="mt-4 w-full btn-tactile bg-studio-primary text-white font-black py-3 rounded-2xl"><i class="fa-solid fa-wand-magic-sparkles ml-1"></i> حوّل الفيديو إلى ملخص ولعبة</button>`;
+        }
+        async function ytToLesson() {
+            const b = document.getElementById('yt-go'); b.disabled = true; b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحليل...';
+            try {
+                const d = await aiJSON(`حلل هذا الفيديو التعليمي وأنشئ بالعربية JSON بالشكل {"title":"","summary":["4 نقاط"],"questions":[{"question":"","options":["","",""],"correctIndex":0}]} مع 8 أسئلة بثلاثة خيارات.`, [{ fileData: { fileUri: toolState.yt } }]);
+                d.questions = d.questions.map(q => ({ question: q.question, options: q.options.slice(0, 3), correctIndex: Math.min(2, q.correctIndex || 0) }));
+                d.rawText = d.summary.join('\n'); currentLesson = d; renderStudioOutput(); closeToolModal();
+                showToast('تم تحويل الفيديو إلى درس! 🚀', 'success');
+            } catch (e) {
+                b.disabled = false; b.textContent = 'حوّل الفيديو إلى ملخص ولعبة';
+                showToast('تعذّر قراءة الفيديو، الصق ملاحظاتك كنص بدلاً من ذلك', 'error');
+            }
+        }
+
+        // ---------- AI helper ----------
+        async function aiJSON(prompt, extraParts = []) {
+            const system = 'أنت مساعد دراسي عربي. أجب بـ JSON صالح فقط دون أي نص آخر.' + (responseMode ? ' ' + MODE_INFO[responseMode].rule : '');
+            const data = await fetchWithBackoff(
+                aiURL(),
+                { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                      contents: [{ role: 'user', parts: [{ text: prompt }, ...extraParts] }],
+                      systemInstruction: { parts: [{ text: system }] },
+                      generationConfig: { responseMimeType: 'application/json' }
+                  }) }, 1);
+            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!txt) throw new Error('empty');
+            return JSON.parse(txt.replace(/```json|```/g, '').trim());
+        }
+
+        // ---------- Study tools: prompt shape + offline fallback + renderer ----------
+        const QS = '"questions":[{"question":"","options":["","",""],"correctIndex":0}]';
+        const STUDY_TOOLS = {
+            quiz:  { title: 'اختبار سريع', shape: `{${QS}} (5 أسئلة)`, fb: l => ({ questions: l.questions.slice(0, 5) }), view: d => mcqView(d.questions, false) },
+            test:  { title: 'اختبار تجريبي', shape: `{${QS}} (10 أسئلة متنوعة)`, fb: l => ({ questions: l.questions }), view: d => mcqView(d.questions, true) },
+            flashcards: { title: 'البطاقات التعليمية', shape: '{"cards":[{"front":"","back":""}]} (8 بطاقات)',
+                fb: l => ({ cards: l.questions.map(q => ({ front: q.question, back: q.options[q.correctIndex] })) }), view: d => cardsView(d.cards) },
+            vocab: { title: 'المفردات', shape: '{"terms":[{"term":"","meaning":""}]} (8 مصطلحات)',
+                fb: l => ({ terms: l.summary.map(s => ({ term: (s.split(' ').sort((a, b) => b.length - a.length)[0] || s).replace(/[،.:]/g, ''), meaning: s })) }),
+                view: d => d.terms.map(t => `<div class="p-3.5 rounded-2xl bg-studio-bg border border-purple-100 mb-2"><span class="font-black text-studio-primary">${esc(t.term)}</span><p class="text-sm font-bold text-slate-700 mt-1">${esc(t.meaning)}</p></div>`).join('') },
+            notes: { title: 'ملاحظات دراسية', shape: '{"sections":[{"heading":"","points":[""]}]} (3-4 أقسام)',
+                fb: l => ({ sections: [{ heading: 'النقاط الرئيسية', points: l.summary }, { heading: 'أسئلة للمراجعة', points: l.questions.slice(0, 3).map(q => q.question) }] }),
+                view: d => d.sections.map(s => `<h4 class="font-black text-studio-ink mt-3 mb-1.5">${esc(s.heading)}</h4><ul class="space-y-1.5">${s.points.map(p => `<li class="flex gap-2 text-sm font-bold text-slate-700"><span class="text-studio-primary">●</span>${esc(p)}</li>`).join('')}</ul>`).join('') },
+            essay: { title: 'مقال', shape: '{"title":"","paragraphs":["مقدمة","فقرة","فقرة","خاتمة"]}',
+                fb: l => ({ title: l.title, paragraphs: ['مقدمة: ' + l.summary[0], ...l.summary.slice(1), 'خاتمة: يتضح مما سبق أهمية فهم هذا الموضوع وتطبيقه.'] }),
+                view: d => `<h4 class="text-lg font-black text-studio-primary mb-2">${esc(d.title)}</h4>` + d.paragraphs.map(p => `<p class="text-sm leading-8 font-semibold text-slate-700 mb-3">${esc(p)}</p>`).join('') },
+            summary: { title: 'ملخص', shape: '{"points":["6 نقاط مركّزة"]}', fb: l => ({ points: l.summary }),
+                view: d => d.points.map(p => `<div class="flex gap-2.5 mb-2.5"><span class="w-5 h-5 rounded-full bg-studio-primarySoft text-studio-primary text-xs font-black flex items-center justify-center shrink-0 mt-0.5">✓</span><p class="text-sm font-bold text-slate-700">${esc(p)}</p></div>`).join('') },
+            explain: { title: 'اشرح لي', shape: '{"simple":"شرح مبسّط جداً","analogy":"تشبيه من الحياة اليومية","remember":["3 نقاط للتذكّر"]}',
+                fb: l => ({ simple: l.summary.join(' '), analogy: '', remember: l.summary.slice(0, 3) }),
+                view: d => `<p class="text-sm leading-8 font-semibold text-slate-700 mb-3">${esc(d.simple)}</p>` + (d.analogy ? `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm font-bold text-amber-900 mb-3">💡 ${esc(d.analogy)}</div>` : '') + `<h4 class="font-black mb-1.5">تذكّر:</h4>` + (d.remember || []).map(r => `<p class="text-sm font-bold text-slate-700">• ${esc(r)}</p>`).join('') },
+            visual: { title: 'الخريطة الذهنية', shape: '{"center":"","branches":[{"label":"كلمتان إلى أربع","items":[""]}]} (4-6 فروع)',
+                fb: l => ({ center: l.title, branches: l.summary.map(s => ({ label: s.split(' ').slice(0, 3).join(' '), items: [s] })) }), view: d => mindMapView(d) }
+        };
+
+        function lessonText() {
+            return currentLesson.rawText || (currentLesson.title + '\n' + currentLesson.summary.join('\n'));
+        }
+        async function runStudyTool(id) {
+            const t = STUDY_TOOLS[id];
+            openToolModal(t.title, `<div class="py-10 text-center text-studio-primary"><i class="fa-solid fa-spinner fa-spin text-3xl"></i><p class="mt-3 text-sm font-bold text-slate-500">جاري تجهيز ${t.title}...</p></div>`);
+            let data, offline = false;
+            try {
+                const parts = fileBase64 && fileMime ? [{ inlineData: { mimeType: fileMime, data: fileBase64 } }] : [];
+                data = await aiJSON(`من الدرس التالي أنشئ ${t.title} بالعربية بصيغة JSON التالية: ${t.shape}\n\nالدرس:\n${lessonText()}`, parts);
+            } catch (e) { data = t.fb(currentLesson); offline = true; }
+            try { document.getElementById('tool-modal-body').innerHTML = t.view(data) + (offline ? '<p class="mt-4 text-[11px] text-slate-400 font-bold text-center">تم التوليد من الملخص الحالي (الذكاء الاصطناعي غير متاح الآن)</p>' : ''); }
+            catch (e) { data = t.fb(currentLesson); document.getElementById('tool-modal-body').innerHTML = t.view(data); }
+        }
+
+        // ---------- Views ----------
+        function mcqView(qs, isTest) {
+            toolState = { qs, isTest, picked: {}, done: false };
+            return `<div id="mcq-score" class="mb-3 text-sm font-black text-studio-primary"></div>` + qs.map((q, i) => `
+                <div class="p-4 rounded-2xl bg-studio-bg/70 border border-purple-100 mb-3">
+                    <p class="font-extrabold text-sm text-studio-ink mb-2.5"><span class="text-studio-primary ml-1">س${i + 1}:</span>${esc(q.question)}</p>
+                    <div class="space-y-1.5">${q.options.map((o, j) => `<button id="opt-${i}-${j}" onclick="pickOpt(${i},${j})" class="w-full text-right px-3.5 py-2.5 rounded-xl bg-white border-2 border-purple-100 text-sm font-bold text-slate-700 transition">${esc(o)}</button>`).join('')}</div>
+                </div>`).join('') + (isTest ? `<button onclick="submitTest()" class="w-full btn-tactile bg-studio-primary text-white font-black py-3 rounded-2xl">تسليم الاختبار</button>` : '');
+        }
+        function markOpt(i, j) {
+            const q = toolState.qs[i];
+            q.options.forEach((_, k) => {
+                const b = document.getElementById(`opt-${i}-${k}`);
+                b.disabled = true;
+                if (k === q.correctIndex) b.className = b.className.replace('bg-white border-purple-100', 'bg-emerald-100 border-emerald-400 text-emerald-800');
+                else if (k === j) b.className = b.className.replace('bg-white border-purple-100', 'bg-rose-100 border-rose-400 text-rose-800');
+            });
+        }
+        function pickOpt(i, j) {
+            if (toolState.done || toolState.picked[i] !== undefined && !toolState.isTest) return;
+            if (toolState.isTest) {
+                toolState.picked[i] = j;
+                toolState.qs[i].options.forEach((_, k) => { const b = document.getElementById(`opt-${i}-${k}`); b.classList.toggle('border-studio-primary', k === j); b.classList.toggle('bg-studio-primarySoft', k === j); });
+                return;
+            }
+            toolState.picked[i] = j; markOpt(i, j);
+            const ok = Object.entries(toolState.picked).filter(([a, b]) => toolState.qs[a].correctIndex === b).length;
+            document.getElementById('mcq-score').textContent = `النتيجة: ${ok} / ${toolState.qs.length}`;
+        }
+        function submitTest() {
+            toolState.done = true;
+            toolState.qs.forEach((q, i) => markOpt(i, toolState.picked[i]));
+            const ok = toolState.qs.filter((q, i) => toolState.picked[i] === q.correctIndex).length;
+            const pct = Math.round(ok / toolState.qs.length * 100);
+            const el = document.getElementById('mcq-score');
+            el.className = 'mb-3 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-center font-black text-studio-ink';
+            el.textContent = `نتيجتك ${ok} من ${toolState.qs.length} (${pct}%) ${pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '💪'}`;
+            document.getElementById('tool-modal-body').scrollIntoView({ block: 'start' });
+        }
+
+        function cardsView(cards) {
+            toolState = { cards, i: 0, flip: false };
+            setTimeout(drawCard, 0);
+            return '<div id="card-area"></div>';
+        }
+        function drawCard() {
+            const { cards, i, flip } = toolState;
+            document.getElementById('card-area').innerHTML = `
+                <p class="text-center text-xs font-black text-slate-400 mb-2">${i + 1} / ${cards.length}</p>
+                <button onclick="toolState.flip=!toolState.flip;drawCard()" class="w-full min-h-[200px] rounded-3xl p-6 flex items-center justify-center text-center text-lg font-black shadow-card border-2 transition ${flip ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-studio-primarySoft border-purple-200 text-studio-ink'}">${esc(flip ? cards[i].back : cards[i].front)}</button>
+                <p class="text-center text-[11px] text-slate-400 font-bold mt-2">اضغط على البطاقة لقلبها</p>
+                <div class="flex gap-3 mt-4">
+                    <button onclick="toolState.i=(toolState.i+1)%toolState.cards.length;toolState.flip=false;drawCard()" class="flex-1 bg-studio-bg font-black py-3 rounded-2xl">التالية</button>
+                    <button onclick="toolState.i=(toolState.i-1+toolState.cards.length)%toolState.cards.length;toolState.flip=false;drawCard()" class="flex-1 bg-studio-bg font-black py-3 rounded-2xl">السابقة</button>
+                </div>`;
+        }
+
+        function mindMapView(d) {
+            const n = d.branches.length, cx = 180, cy = 170, R = 118, wrap = (s, w) => String(s).match(new RegExp(`.{1,${w}}(\\s|$)`, 'g')) || [s];
+            const cols = ['#6C47FF', '#10B981', '#F59E0B', '#EF4444', '#3B82F6', '#EC4899'];
+            let svg = `<svg viewBox="0 0 360 340" class="w-full" direction="rtl" font-family="Cairo, sans-serif">`;
+            d.branches.forEach((b, i) => {
+                const a = -Math.PI / 2 + i * 2 * Math.PI / n, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a) * 1.1;
+                svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${cols[i % 6]}" stroke-width="3" opacity=".5"/>`;
+                svg += `<rect x="${x - 46}" y="${y - 17}" width="92" height="34" rx="14" fill="${cols[i % 6]}"/>`;
+                wrap(b.label, 12).slice(0, 2).forEach((ln, k, arr) => { svg += `<text x="${x}" y="${y + 4 + (k - (arr.length - 1) / 2) * 12}" font-size="10" font-weight="800" fill="#fff" text-anchor="middle">${esc(ln.trim())}</text>`; });
+            });
+            svg += `<circle cx="${cx}" cy="${cy}" r="42" fill="#17153B"/>`;
+            wrap(d.center, 10).slice(0, 3).forEach((ln, k, arr) => { svg += `<text x="${cx}" y="${cy + 4 + (k - (arr.length - 1) / 2) * 13}" font-size="11" font-weight="900" fill="#FFBE0B" text-anchor="middle">${esc(ln.trim())}</text>`; });
+            svg += '</svg>';
+            return svg + `<div class="mt-2 space-y-2">${d.branches.map((b, i) => `<div class="text-sm font-bold text-slate-700"><span class="inline-block w-3 h-3 rounded-full ml-2" style="background:${cols[i % 6]}"></span><b>${esc(b.label)}</b>${(b.items || []).map(it => `<p class="pr-5 text-xs text-slate-500">${esc(it)}</p>`).join('')}</div>`).join('')}</div>`;
+        }
+
+        // =========================================================================
+        // 4. WEB AUDIO API PROCEDURAL SOUND SYNTHESIZER (Zero External URLs)
+        // =========================================================================
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(effect) {
+            if (isMuted) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (effect === 'swipe') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(540, now + 0.08);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            } else if (effect === 'jump') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.exponentialRampToValueAtTime(620, now + 0.16);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            } else if (effect === 'slide') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(420, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.15);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            } else if (effect === 'star') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.setValueAtTime(1174.66, now + 0.05);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            } else if (effect === 'powerup') {
+                osc.type = 'triangle';
+                [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+                });
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            } else if (effect === 'correct') {
+                // Triumphant Major Arpeggio Fanfare
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.07);
+                    g.gain.setValueAtTime(0.2, now + idx * 0.07);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.28);
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.start(now + idx * 0.07);
+                    o.stop(now + idx * 0.07 + 0.28);
+                });
+            } else if (effect === 'bump') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            }
+        }
+
+        function toggleAudioMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').innerHTML = isMuted
+                ? '<i class="fa-solid fa-volume-xmark text-rose-500"></i>'
+                : '<i class="fa-solid fa-volume-high"></i>';
+        }
+
+        function spawnScreenFloater(text, colorClass = 'text-amber-400') {
+            const layer = document.getElementById('floaters-layer');
+            const el = document.createElement('div');
+            el.className = `score-floater text-xl sm:text-2xl ${colorClass}`;
+            el.style.left = '50%';
+            el.style.top = '45%';
+            el.textContent = text;
+            layer.appendChild(el);
+            setTimeout(() => el.remove(), 950);
+        }
+
+        // =========================================================================
+        // 5. PIXAR / SUBWAY SURFERS 3D WORLD ENGINE (Three.js)
+        // =========================================================================
+        const threeMount = document.getElementById('three-mount');
+
+        let scene, camera, renderer;
+        let mascotGroup, mascotTorso, mascotHead, leftArm, rightArm, leftLeg, rightLeg, dropShadow;
+        let ruledLinesGroup, spiralRingsGroup;
+        let deskDecorItems = [];
+        let activeEntities = []; // Stars, Hearts, Magnets, Rulers, Pencils, BookBridges, Erasers
+        let currentGate = null;
+        let particles = [];
+
+        let isRunning = false;
+        let rafId = null;
+        let prevTimestamp = 0;
+
+        // Player & Gameplay Metrics
+        let points = 0;
+        let starsCollected = 0;
+        let hearts = 3;
+        let combo = 1;
+        let maxCombo = 1;
+        let magnetTimer = 0;
+        let speed = 25;
+        let questionsAnswered = 0;
+        let questionsCorrect = 0;
+        let wrongAnswersLog = [];
+
+        // 3 Lanes Geometry
+        const LANE_OFFSET = 3.3;
+        const NOTEBOOK_WIDTH = LANE_OFFSET * 3 + 1.4;
+        let laneIndex = 0; // -1 (Visual Left), 0 (Center), 1 (Visual Right)
+        let posX = 0;
+        let posY = 0;
+        let velY = 0;
+        let jumping = false;
+        let sliding = false;
+        let slideClock = 0;
+        let stridePhase = 0;
+        let invulnClock = 0;
+        let shakeClock = 0;
+
+        let nextQuestionIdx = 0;
+        let gateCooldown = 0;
+        let waveCooldown = 0;
+
+        // Procedural Texture Generators
+        function makeNotebookPaperTexture() {
+            const c = document.createElement('canvas');
+            c.width = 1024;
+            c.height = 1024;
+            const ctx = c.getContext('2d');
+
+            // Crisp warm white paper base
+            ctx.fillStyle = '#FCFBF7';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            // Subtle paper grain speckles
+            ctx.fillStyle = 'rgba(180, 170, 150, 0.08)';
+            for (let i = 0; i < 1800; i++) {
+                ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+            }
+
+            // Horizontal ruled cyan/blue notebook lines
+            ctx.fillStyle = '#CBD5E1';
+            for (let y = 0; y < 1024; y += 64) {
+                ctx.fillRect(0, y, 1024, 3);
+            }
+
+            // Red Margin Line (Left & Right)
+            ctx.fillStyle = '#F43F5E';
+            ctx.fillRect(48, 0, 6, 1024);
+            ctx.fillRect(970, 0, 6, 1024);
+
+            // Bold Indigo Lane Dividers separating the 3 lanes
+            ctx.fillStyle = '#4F46E5';
+            ctx.fillRect(365, 0, 7, 1024);
+            ctx.fillRect(659, 0, 7, 1024);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1, 18);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function makeWoodDeskTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // Warm oak/maple studio wood
+            ctx.fillStyle = '#E5C391';
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.fillStyle = 'rgba(180, 125, 65, 0.14)';
+            for (let x = 0; x < 512; x += 24) {
+                ctx.fillRect(x, 0, 8 + (x % 7), 512);
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(8, 16);
+            return tex;
+        }
+
+        function makeRulerCanvasTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#10B981';
+            ctx.fillRect(0, 0, 512, 128);
+            ctx.fillStyle = '#34D399';
+            ctx.fillRect(0, 0, 512, 18);
+
+            ctx.fillStyle = '#064E3B';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.textAlign = 'center';
+            for (let i = 0; i <= 30; i++) {
+                const x = 16 + i * 16;
+                const major = i % 5 === 0;
+                ctx.fillRect(x, 0, major ? 4 : 2, major ? 44 : 24);
+                if (major && i > 0 && i < 30) ctx.fillText(i.toString(), x, 74);
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function makeBoardTexture(text, opts = {}) {
+            const {
+                w = 1024, h = 360,
+                bg = '#1E1B4B',
+                border = '#6C47FF',
+                fg = '#FFFFFF',
+                size = 44,
+                pill = ''
+            } = opts;
+
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext('2d');
+
+            // Outer glowing frame
+            ctx.fillStyle = border;
+            ctx.beginPath();
+            ctx.roundRect(0, 0, w, h, 38);
+            ctx.fill();
+
+            // Inner board surface
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.roundRect(18, 18, w - 36, h - 36, 26);
+            ctx.fill();
+
+            if (pill) {
+                ctx.fillStyle = border;
+                ctx.beginPath();
+                ctx.roundRect(w / 2 - 150, 28, 300, 44, 22);
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '900 22px Cairo, Tajawal, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(pill, w / 2, 50);
+            }
+
+            ctx.fillStyle = fg;
+            ctx.font = `900 ${size}px Cairo, Tajawal, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const maxW = w - 90;
+            const words = text.split(' ');
+            const lines = [];
+            let cur = '';
+            for (let i = 0; i < words.length; i++) {
+                const test = cur + words[i] + ' ';
+                if (ctx.measureText(test).width > maxW && i > 0) {
+                    lines.push(cur.trim());
+                    cur = words[i] + ' ';
+                } else {
+                    cur = test;
+                }
+            }
+            lines.push(cur.trim());
+
+            const lh = size * 1.3;
+            const centerY = pill ? (h / 2 + 22) : (h / 2);
+            const startY = centerY - ((lines.length - 1) * lh) / 2;
+            lines.forEach((line, idx) => ctx.fillText(line, w / 2, startY + idx * lh));
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        let paperTexRef = null;
+        let woodTexRef = null;
+        const rulerTexRef = makeRulerCanvasTexture();
+
+        function setupThreeWorld() {
+            if (renderer) return;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#DCE8F8');
+            scene.fog = new THREE.Fog('#DCE8F8', 48, 128);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 170);
+            camera.position.set(0, 5.6, 10.2);
+            camera.lookAt(0, 1.9, -14);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            threeMount.innerHTML = '';
+            threeMount.appendChild(renderer.domElement);
+
+            // Warm Sunlit Pixar Studio Lighting
+            const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#E5C391', 0.85);
+            scene.add(hemiLight);
+
+            const sunLight = new THREE.DirectionalLight('#FFFBEB', 0.9);
+            sunLight.position.set(16, 30, 18);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            sunLight.shadow.camera.near = 2;
+            sunLight.shadow.camera.far = 95;
+            const d = 26;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            const rimLight = new THREE.DirectionalLight('#C4B5FD', 0.35);
+            rimLight.position.set(-14, 12, -20);
+            scene.add(rimLight);
+
+            buildNotebookAndDesk();
+            buildExpressiveMascot();
+        }
+
+        function buildNotebookAndDesk() {
+            // 1. Warm Oak/Maple Wooden Desk Surface
+            woodTexRef = makeWoodDeskTexture();
+            const deskMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(180, 280),
+                new THREE.MeshLambertMaterial({ map: woodTexRef })
+            );
+            deskMesh.rotation.x = -Math.PI / 2;
+            deskMesh.position.set(0, -0.14, -90);
+            deskMesh.receiveShadow = true;
+            scene.add(deskMesh);
+
+            // 2. Thick Stacked Spiral Notebook Track
+            paperTexRef = makeNotebookPaperTexture();
+            const notebookBase = new THREE.Mesh(
+                new THREE.BoxGeometry(NOTEBOOK_WIDTH + 0.3, 0.24, 260),
+                new THREE.MeshLambertMaterial({ color: '#4F46E5' }) // Indigo hardcover backing
+            );
+            notebookBase.position.set(0, -0.02, -90);
+            notebookBase.receiveShadow = true;
+            scene.add(notebookBase);
+
+            const paperTop = new THREE.Mesh(
+                new THREE.BoxGeometry(NOTEBOOK_WIDTH, 0.06, 260),
+                new THREE.MeshLambertMaterial({ map: paperTexRef })
+            );
+            paperTop.position.set(0, 0.11, -90);
+            paperTop.receiveShadow = true;
+            scene.add(paperTop);
+
+            // 3. Realistic Metallic Spiral Binding Rings along the Left Edge
+            spiralRingsGroup = new THREE.Group();
+            const ringGeo = new THREE.TorusGeometry(0.32, 0.065, 8, 16, Math.PI * 1.45);
+            const ringMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', metalness: 0.75, roughness: 0.25 });
+            for (let z = 14; z > -136; z -= 2.2) {
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.position.set(-NOTEBOOK_WIDTH / 2 - 0.08, 0.16, z);
+                ring.rotation.y = Math.PI / 2;
+                spiralRingsGroup.add(ring);
+            }
+            scene.add(spiralRingsGroup);
+
+            // 4. Charming 3D Desk Props Flanking the Track
+            deskDecorItems = [];
+            const propTypes = ['books', 'mug', 'cactus', 'lamp', 'plane'];
+            for (let z = 4; z > -136; z -= 17) {
+                const leftType = propTypes[Math.abs(Math.round(z)) % propTypes.length];
+                const leftItem = createDeskProp3D(leftType);
+                leftItem.position.set(-NOTEBOOK_WIDTH / 2 - 3.8 - (Math.abs(z) % 2.5), -0.14, z);
+                scene.add(leftItem);
+                deskDecorItems.push(leftItem);
+
+                const rightType = propTypes[(Math.abs(Math.round(z)) + 2) % propTypes.length];
+                const rightItem = createDeskProp3D(rightType);
+                rightItem.position.set(NOTEBOOK_WIDTH / 2 + 3.8 + (Math.abs(z) % 2.5), -0.14, z - 8);
+                scene.add(rightItem);
+                deskDecorItems.push(rightItem);
+            }
+        }
+
+        function createDeskProp3D(type) {
+            const g = new THREE.Group();
+            if (type === 'books') {
+                const palette = ['#6C47FF', '#F43F5E', '#FFBE0B', '#10B981'];
+                palette.forEach((col, i) => {
+                    const b = new THREE.Mesh(
+                        new THREE.BoxGeometry(3.4 - i * 0.25, 0.62, 2.5 - i * 0.2),
+                        new THREE.MeshLambertMaterial({ color: col })
+                    );
+                    b.position.y = 0.31 + i * 0.62;
+                    b.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.16;
+                    b.castShadow = true;
+                    g.add(b);
+                });
+            } else if (type === 'mug') {
+                // Ceramic Mug with Colorful Pencils & Highlighters
+                const mug = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.85, 0.75, 1.7, 16),
+                    new THREE.MeshLambertMaterial({ color: '#FFFFFF' })
+                );
+                mug.position.y = 0.85;
+                mug.castShadow = true;
+                g.add(mug);
+
+                const penColors = ['#F43F5E', '#FFBE0B', '#3B82F6', '#10B981'];
+                penColors.forEach((c, idx) => {
+                    const pen = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.11, 0.11, 2.6, 8),
+                        new THREE.MeshLambertMaterial({ color: c })
+                    );
+                    pen.position.set((idx - 1.5) * 0.22, 1.5, (idx % 2 - 0.5) * 0.2);
+                    pen.rotation.z = (idx - 1.5) * 0.14;
+                    g.add(pen);
+                });
+            } else if (type === 'cactus') {
+                const pot = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.95, 0.7, 1.3, 14),
+                    new THREE.MeshLambertMaterial({ color: '#EA580C' })
+                );
+                pot.position.y = 0.65;
+                pot.castShadow = true;
+                g.add(pot);
+
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.46, 0.46, 2.1, 14),
+                    new THREE.MeshLambertMaterial({ color: '#22C55E' })
+                );
+                body.position.y = 2.0;
+                body.castShadow = true;
+                g.add(body);
+
+                const arm = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.26, 0.26, 0.95, 10),
+                    new THREE.MeshLambertMaterial({ color: '#22C55E' })
+                );
+                arm.position.set(0.55, 2.1, 0);
+                arm.rotation.z = -0.5;
+                g.add(arm);
+
+                const bloom = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.28, 10, 10),
+                    new THREE.MeshLambertMaterial({ color: '#EC4899' })
+                );
+                bloom.position.y = 3.15;
+                g.add(bloom);
+            } else if (type === 'lamp') {
+                const base = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.25, 1.45, 0.35, 16),
+                    new THREE.MeshLambertMaterial({ color: '#4F46E5' })
+                );
+                base.position.y = 0.18;
+                g.add(base);
+
+                const stem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.15, 0.15, 2.9, 8),
+                    new THREE.MeshLambertMaterial({ color: '#4338CA' })
+                );
+                stem.position.set(0.35, 1.55, 0);
+                stem.rotation.z = -0.22;
+                g.add(stem);
+
+                const hood = new THREE.Mesh(
+                    new THREE.ConeGeometry(1.15, 1.45, 16),
+                    new THREE.MeshLambertMaterial({ color: '#6C47FF' })
+                );
+                hood.position.set(-0.45, 3.15, 0);
+                hood.rotation.z = 0.85;
+                g.add(hood);
+
+                const glow = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.42, 10, 10),
+                    new THREE.MeshBasicMaterial({ color: '#FEF08A' })
+                );
+                glow.position.set(-0.78, 2.85, 0);
+                g.add(glow);
+            } else {
+                // Folded White Paper Airplane floating slightly above desk
+                const wingGeo = new THREE.ConeGeometry(0.95, 2.4, 3);
+                const plane = new THREE.Mesh(wingGeo, new THREE.MeshLambertMaterial({ color: '#FFFFFF' }));
+                plane.rotation.x = Math.PI / 2;
+                plane.rotation.z = 0.3;
+                plane.position.y = 2.6;
+                plane.castShadow = true;
+                g.add(plane);
+            }
+            return g;
+        }
+
+        // ---- Mascot animation state ----
+        let mascotClock = 0, blinkIn = 2.2, blinkT = -1, tasselAng = 0, tasselVel = 0;
+        let mascotParts = {};
+        const mascotPose = { legL: 0, legR: 0, armL: 0, armR: 0, spread: 0.22, lean: 0, headX: 0 };
+
+        function buildExpressiveMascot() {
+            mascotGroup = new THREE.Group();
+            const P = mascotParts = {};
+
+            const bodyMat  = new THREE.MeshStandardMaterial({ color: '#7C5CFC', roughness: 0.3, metalness: 0.06 });
+            const lightMat = new THREE.MeshStandardMaterial({ color: '#B9A6FF', roughness: 0.4 });
+            const navyMat  = new THREE.MeshStandardMaterial({ color: '#241F5C', roughness: 0.5 });
+            const goldMat  = new THREE.MeshStandardMaterial({ color: '#FFBE0B', roughness: 0.35 });
+            const whiteMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+            const inkMat   = new THREE.MeshBasicMaterial({ color: '#17153B' });
+            const blushMat = new THREE.MeshBasicMaterial({ color: '#FF8FB1', transparent: true, opacity: 0.85 });
+
+            // ---------- Body ----------
+            const torsoGeo = new THREE.SphereGeometry(0.72, 24, 24);
+            torsoGeo.scale(1, 0.95, 0.86);
+            mascotTorso = new THREE.Mesh(torsoGeo, bodyMat);
+            mascotTorso.position.y = 1.05;
+            mascotTorso.castShadow = true;
+            mascotGroup.add(mascotTorso);
+
+            const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 18), lightMat);
+            belly.scale.set(1, 1, 0.5);
+            belly.position.set(0, -0.05, -0.4);
+            mascotTorso.add(belly);
+
+            // Backpack (this is what the player sees most) + pocket + pencil
+            const pack = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.9, 0.42), goldMat);
+            pack.position.set(0, 0.05, 0.62);
+            pack.castShadow = true;
+            mascotTorso.add(pack);
+            const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.1), new THREE.MeshStandardMaterial({ color: '#F59E0B', roughness: 0.5 }));
+            pocket.position.set(0, -0.2, 0.86);
+            mascotTorso.add(pocket);
+            const pencil = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#FF5C7A' }));
+            pencil.position.set(0.22, 0.5, 0.7);
+            pencil.rotation.z = -0.25;
+            mascotTorso.add(pencil);
+            const pencilTip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 8), new THREE.MeshBasicMaterial({ color: '#17153B' }));
+            pencilTip.position.set(0.22 + 0.075, 0.5 + 0.34, 0.7);
+            pencilTip.rotation.z = -0.25;
+            mascotTorso.add(pencilTip);
+
+            // ---------- Head ----------
+            mascotHead = new THREE.Group();
+            mascotHead.position.y = 2.22;
+            mascotGroup.add(mascotHead);
+
+            const headGeo = new THREE.SphereGeometry(0.9, 28, 28);
+            headGeo.scale(1.08, 0.95, 0.98);
+            const head = new THREE.Mesh(headGeo, bodyMat);
+            head.castShadow = true;
+            mascotHead.add(head);
+
+            // Ears
+            [-1, 1].forEach(sx => {
+                const ear = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), lightMat);
+                ear.scale.set(0.55, 1, 1);
+                ear.position.set(sx * 0.97, 0.02, 0.02);
+                mascotHead.add(ear);
+            });
+
+            // Eyes (groups so they can blink / widen / look around)
+            P.eyes = []; P.pupils = [];
+            [-0.34, 0.34].forEach(ex => {
+                const eye = new THREE.Group();
+                eye.position.set(ex, 0.1, -0.64);
+                const white = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 16), whiteMat);
+                eye.add(white);
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), inkMat);
+                pupil.position.set(0, -0.01, -0.17);
+                eye.add(pupil);
+                const shine = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), whiteMat);
+                shine.position.set(0.055, 0.07, -0.145);
+                pupil.add(shine);
+                mascotHead.add(eye);
+                P.eyes.push(eye); P.pupils.push(pupil);
+            });
+
+            // Eyebrows
+            P.brows = [];
+            [-1, 1].forEach(sx => {
+                const brow = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.06), inkMat);
+                brow.position.set(sx * 0.34, 0.47, -0.68);
+                brow.rotation.z = sx * -0.15;
+                mascotHead.add(brow);
+                P.brows.push(brow);
+            });
+
+            // Cheeks
+            [-1, 1].forEach(sx => {
+                const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), blushMat);
+                cheek.scale.set(1.2, 0.7, 0.3);
+                cheek.position.set(sx * 0.57, -0.2, -0.65);
+                mascotHead.add(cheek);
+            });
+
+            // Mouth: smile + open (swapped by state)
+            P.smile = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 18, Math.PI), inkMat);
+            P.smile.rotation.z = Math.PI;
+            P.smile.position.set(0, -0.2, -0.82);
+            mascotHead.add(P.smile);
+
+            P.mouthOpen = new THREE.Group();
+            const cavity = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), new THREE.MeshBasicMaterial({ color: '#3B1D4F' }));
+            cavity.scale.set(1, 0.85, 0.4);
+            const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color: '#FF7A9C' }));
+            tongue.scale.set(1.1, 0.6, 0.3);
+            tongue.position.set(0, -0.08, -0.03);
+            P.mouthOpen.add(cavity, tongue);
+            P.mouthOpen.position.set(0, -0.26, -0.81);
+            P.mouthOpen.visible = false;
+            mascotHead.add(P.mouthOpen);
+
+            // Graduation cap + swinging tassel
+            const capBase = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.3, 18), navyMat);
+            capBase.position.y = 0.76;
+            const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 1.5), navyMat);
+            board.position.y = 0.96;
+            board.rotation.y = 0.5;
+            const button = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), goldMat);
+            button.position.y = 1.02;
+            mascotHead.add(capBase, board, button);
+
+            P.tassel = new THREE.Group();
+            P.tassel.position.set(0.5, 0.96, 0.3);
+            const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6), goldMat);
+            cord.position.y = -0.28;
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.2, 8), goldMat);
+            tip.position.y = -0.62;
+            P.tassel.add(cord, tip);
+            mascotHead.add(P.tassel);
+
+            // ---------- Arms ----------
+            const armGeo = new THREE.CylinderGeometry(0.13, 0.15, 0.6, 10);
+            const handGeo = new THREE.SphereGeometry(0.18, 12, 12);
+            function makeArm(sx) {
+                const g = new THREE.Group();
+                const a = new THREE.Mesh(armGeo, lightMat); a.position.y = -0.3;
+                const h = new THREE.Mesh(handGeo, whiteMat); h.position.y = -0.68;
+                g.add(a, h);
+                g.position.set(sx * 0.76, 1.4, 0);
+                mascotGroup.add(g);
+                return g;
+            }
+            leftArm = makeArm(-1);
+            rightArm = makeArm(1);
+
+            // ---------- Legs & sneakers ----------
+            const legGeo = new THREE.CylinderGeometry(0.16, 0.17, 0.5, 10);
+            const shoeGeo = new THREE.SphereGeometry(0.3, 14, 14);
+            shoeGeo.scale(0.95, 0.6, 1.4);
+            const shoeMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.5 });
+            function makeLeg(sx) {
+                const g = new THREE.Group();
+                const l = new THREE.Mesh(legGeo, bodyMat); l.position.y = -0.22;
+                const s = new THREE.Mesh(shoeGeo, shoeMat); s.position.set(0, -0.5, -0.1);
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.78), goldMat);
+                stripe.position.set(0, -0.6, -0.1);
+                g.add(l, s, stripe);
+                g.position.set(sx * 0.32, 0.65, 0);
+                mascotGroup.add(g);
+                return g;
+            }
+            leftLeg = makeLeg(-1);
+            rightLeg = makeLeg(1);
+
+            // Ground shadow
+            dropShadow = new THREE.Mesh(
+                new THREE.CircleGeometry(1.15, 24),
+                new THREE.MeshBasicMaterial({ color: '#17153B', transparent: true, opacity: 0.24 })
+            );
+            dropShadow.rotation.x = -Math.PI / 2;
+            dropShadow.position.y = 0.15;
+            scene.add(dropShadow);
+
+            // Smaller runner: scale an inner group so jump/slide squash still works
+            const body = new THREE.Group();
+            body.scale.setScalar(0.75);
+            mascotGroup.children.slice().forEach(c => body.add(c));
+            mascotGroup.add(body);
+            dropShadow.geometry.scale(0.75, 0.75, 1);
+
+            mascotGroup.position.set(0, 0.14, 0);
+            scene.add(mascotGroup);
+        }
+
+        // Per-frame character animation: poses ease between states, plus secondary motion
+        function animateMascot(dt, deltaX) {
+            const P = mascotParts;
+            const d = Math.min(dt, 0.033);
+            mascotClock += d;
+
+            const s = Math.sin(stridePhase), s2 = Math.sin(stridePhase * 2);
+            const hurt = invulnClock > 1.2;
+
+            // 1. Target pose for the current state
+            let t;
+            if (hurt) {
+                const f = Math.sin(mascotClock * 34) * 0.35;
+                t = { legL: 0.3, legR: -0.3, armL: -2.3 + f, armR: -2.3 - f, spread: 0.7, lean: 0.12, headX: -0.1 };
+            } else if (sliding) {
+                t = { legL: -1.35, legR: -1.0, armL: 0.9, armR: 0.9, spread: 0.15, lean: -0.6, headX: 0.5 };
+            } else if (jumping) {
+                const up = velY > 0;
+                t = up
+                    ? { legL: -0.95, legR: 0.45, armL: -2.6, armR: -2.6, spread: 0.45, lean: -0.05, headX: 0.12 }
+                    : { legL: -0.45, legR: 0.3, armL: -1.5, armR: -1.5, spread: 0.7, lean: -0.1, headX: 0.05 };
+            } else {
+                t = { legL: s * 0.95, legR: -s * 0.95, armL: -s * 0.9 - 0.25, armR: s * 0.9 - 0.25, spread: 0.22, lean: -0.14, headX: 0.1 };
+            }
+            const k = Math.min(1, d * (jumping || sliding || hurt ? 16 : 30));
+            for (const key in t) mascotPose[key] += (t[key] - mascotPose[key]) * k;
+
+            leftLeg.rotation.x  = mascotPose.legL;
+            rightLeg.rotation.x = mascotPose.legR;
+            leftArm.rotation.x  = mascotPose.armL;
+            rightArm.rotation.x = mascotPose.armR;
+            leftArm.rotation.z  = -mascotPose.spread;
+            rightArm.rotation.z = mascotPose.spread;
+            mascotTorso.rotation.x = mascotPose.lean;
+            mascotTorso.rotation.z = (!jumping && !sliding) ? s * 0.05 : 0;
+
+            // 2. Head: counter-bob, tilt, and a shake when hurt
+            const running = !jumping && !sliding && !hurt;
+            mascotHead.position.y = 2.22 + (running ? s2 * 0.06 : 0) - (sliding ? 0.45 : 0);
+            mascotHead.rotation.x = mascotPose.headX;
+            mascotHead.rotation.z = running ? s * 0.06 : 0;
+            mascotHead.rotation.y = hurt ? Math.sin(mascotClock * 40) * 0.3 : 0;
+
+            // 3. Tassel: tiny spring that lags behind the body
+            const target = (jumping ? -velY * 0.035 : 0) + s2 * 0.28 - (sliding ? 0.6 : 0);
+            tasselVel += ((target - tasselAng) * 160 - tasselVel * 10) * d;
+            tasselAng += tasselVel * d;
+            P.tassel.rotation.x = Math.max(-1.1, Math.min(1.1, tasselAng));
+            P.tassel.rotation.z += ((-deltaX * 0.9 + s * 0.15) - P.tassel.rotation.z) * Math.min(1, d * 12);
+
+            // 4. Eyes: blink, widen when hurt, look toward the lane being switched to
+            blinkIn -= d;
+            if (blinkIn <= 0) { blinkT = 0; blinkIn = 2 + Math.random() * 3; }
+            let blink = 1;
+            if (blinkT >= 0) {
+                blinkT += d;
+                const p = blinkT / 0.16;
+                blink = p < 0.5 ? 1 - p * 1.8 : 0.1 + (p - 0.5) * 1.8;
+                if (p >= 1) { blinkT = -1; blink = 1; }
+            }
+            const wide = hurt ? 1.25 : (jumping ? 1.1 : 1);
+            const look = Math.max(-0.08, Math.min(0.08, deltaX * 0.12));
+            P.eyes.forEach((eye, i) => {
+                eye.scale.set(wide, wide * blink, wide);
+                P.pupils[i].position.x = look;
+                P.pupils[i].scale.setScalar(hurt ? 0.65 : 1);
+            });
+
+            // 5. Mouth + brows
+            const excited = jumping || sliding || hurt;
+            P.smile.visible = !excited;
+            P.mouthOpen.visible = excited;
+            P.mouthOpen.scale.setScalar(hurt ? 1.3 : 1);
+            P.brows.forEach((b, i) => {
+                const sx = i === 0 ? -1 : 1;
+                const lift = hurt ? 0.12 : (jumping ? 0.07 : 0);
+                b.position.y += ((0.47 + lift) - b.position.y) * Math.min(1, d * 20);
+                b.rotation.z = sx * (hurt ? 0.4 : -0.15);
+            });
+        }
+
+        // =========================================================================
+        // 6. 3D COLLECTIBLES, OBSTACLES & QUESTION PORTALS
+        // =========================================================================
+        function createStar3D() {
+            const shape = new THREE.Shape();
+            for (let i = 0; i < 10; i++) {
+                const r = i % 2 === 0 ? 0.75 : 0.35;
+                const a = (i * Math.PI) / 5 - Math.PI / 2;
+                if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            shape.closePath();
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2 });
+            geo.center();
+            const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+                color: '#FFBE0B',
+                emissive: '#D97706',
+                emissiveIntensity: 0.25,
+                roughness: 0.25,
+                metalness: 0.45
+            }));
+            mesh.castShadow = true;
+            return mesh;
+        }
+
+        function createHeart3D() {
+            const s = new THREE.Shape();
+            s.moveTo(0.25, 0.25);
+            s.bezierCurveTo(0.25, 0.25, 0.20, 0, 0, 0);
+            s.bezierCurveTo(-0.30, 0, -0.30, 0.35, -0.30, 0.35);
+            s.bezierCurveTo(-0.30, 0.55, -0.10, 0.77, 0.25, 0.95);
+            s.bezierCurveTo(0.60, 0.77, 0.80, 0.55, 0.80, 0.35);
+            s.bezierCurveTo(0.80, 0.35, 0.80, 0, 0.50, 0);
+            s.bezierCurveTo(0.35, 0, 0.25, 0.25, 0.25, 0.25);
+            const geo = new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05 });
+            geo.center();
+            const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#F43F5E', roughness: 0.25 }));
+            m.rotation.z = Math.PI;
+            m.scale.set(1.25, 1.25, 1.25);
+            return m;
+        }
+
+        function createMagnet3D() {
+            const g = new THREE.Group();
+            const torus = new THREE.Mesh(
+                new THREE.TorusGeometry(0.55, 0.18, 10, 20, Math.PI),
+                new THREE.MeshStandardMaterial({ color: '#EF4444', roughness: 0.3 })
+            );
+            const tipMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.7 });
+            const tip1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.28, 10), tipMat);
+            tip1.position.set(-0.55, -0.14, 0);
+            const tip2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.28, 10), tipMat);
+            tip2.position.set(0.55, -0.14, 0);
+            g.add(torus, tip1, tip2);
+            return g;
+        }
+
+        function createObstacle3D(kind) {
+            const g = new THREE.Group();
+            if (kind === 'ruler_jump') {
+                // Chunky Translucent Green Ruler to Jump Over
+                const ruler = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_OFFSET * 0.86, 0.82, 0.38),
+                    new THREE.MeshLambertMaterial({ map: rulerTexRef })
+                );
+                ruler.position.y = 0.55;
+                ruler.castShadow = true;
+                g.add(ruler);
+            } else if (kind === 'pencil_jump') {
+                // Giant Yellow Wooden Pencil Rolling Across Lane
+                const shaft = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.38, 0.38, LANE_OFFSET * 0.82, 6),
+                    new THREE.MeshLambertMaterial({ color: '#FACC15' })
+                );
+                shaft.rotation.z = Math.PI / 2;
+                shaft.position.y = 0.52;
+                shaft.castShadow = true;
+
+                const eraserEnd = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.39, 0.39, 0.35, 12),
+                    new THREE.MeshLambertMaterial({ color: '#FB7185' })
+                );
+                eraserEnd.rotation.z = Math.PI / 2;
+                eraserEnd.position.set(-LANE_OFFSET * 0.42, 0.52, 0);
+
+                const tipEnd = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.38, 0.65, 6),
+                    new THREE.MeshLambertMaterial({ color: '#FDE68A' })
+                );
+                tipEnd.rotation.z = -Math.PI / 2;
+                tipEnd.position.set(LANE_OFFSET * 0.48, 0.52, 0);
+
+                g.add(shaft, eraserEnd, tipEnd);
+            } else if (kind === 'books_slide') {
+                // Tall Stacked-Book Arch Bridge with Underpass Gap to Slide Under!
+                const pillarMat = new THREE.MeshLambertMaterial({ color: '#4F46E5' });
+                [-LANE_OFFSET * 0.4, LANE_OFFSET * 0.4].forEach(px => {
+                    const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.8, 0.8), pillarMat);
+                    p.position.set(px, 1.5, 0);
+                    p.castShadow = true;
+                    g.add(p);
+                });
+                const topBook1 = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_OFFSET * 0.92, 0.55, 1.1),
+                    new THREE.MeshLambertMaterial({ color: '#F43F5E' })
+                );
+                topBook1.position.y = 2.15;
+                topBook1.castShadow = true;
+
+                const topBook2 = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_OFFSET * 0.85, 0.5, 1.0),
+                    new THREE.MeshLambertMaterial({ color: '#FFBE0B' })
+                );
+                topBook2.position.y = 2.68;
+                g.add(topBook1, topBook2);
+            } else if (kind === 'eraser_block') {
+                // Giant Pink/Blue School Eraser Block to Dodge!
+                const pinkPart = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_OFFSET * 0.8, 1.8, 1.2),
+                    new THREE.MeshLambertMaterial({ color: '#FB7185' })
+                );
+                pinkPart.position.y = 1.05;
+                pinkPart.castShadow = true;
+
+                const sleeve = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_OFFSET * 0.82, 0.9, 1.24),
+                    new THREE.MeshLambertMaterial({ color: '#3B82F6' })
+                );
+                sleeve.position.y = 0.65;
+                g.add(pinkPart, sleeve);
+            }
+            return g;
+        }
+
+        function spawnWave() {
+            if (currentGate && currentGate.group.position.z < -30) return;
+
+            const lanes = [-1, 0, 1];
+            const chosenLane = lanes[Math.floor(Math.random() * lanes.length)];
+            const lx = chosenLane * LANE_OFFSET;
+            const sz = -105;
+            const r = Math.random();
+
+            if (r < 0.44) {
+                // Line of 4 Golden Stars
+                for (let k = 0; k < 4; k++) {
+                    const star = createStar3D();
+                    star.position.set(lx, 1.2, sz - k * 3.2);
+                    scene.add(star);
+                    activeEntities.push({ mesh: star, lane: chosenLane, kind: 'star' });
+                }
+            } else if (r < 0.53) {
+                // Power-up Orb (Heart or Magnet)
+                const isHeart = hearts < 3 && Math.random() < 0.5;
+                const mesh = isHeart ? createHeart3D() : createMagnet3D();
+                mesh.position.set(lx, 1.3, sz);
+                scene.add(mesh);
+                activeEntities.push({ mesh, lane: chosenLane, kind: isHeart ? 'heart' : 'magnet' });
+            } else {
+                // Varied Toy-like School Obstacles
+                const obsKinds = ['ruler_jump', 'pencil_jump', 'books_slide', 'eraser_block'];
+                const kind = obsKinds[Math.floor(Math.random() * obsKinds.length)];
+                const obs = createObstacle3D(kind);
+                obs.position.set(lx, 0, sz);
+                scene.add(obs);
+                activeEntities.push({ mesh: obs, lane: chosenLane, kind });
+
+                // Reward star above jumpable obstacles!
+                if (kind === 'ruler_jump' || kind === 'pencil_jump') {
+                    const bonusStar = createStar3D();
+                    bonusStar.position.set(lx, 2.8, sz);
+                    scene.add(bonusStar);
+                    activeEntities.push({ mesh: bonusStar, lane: chosenLane, kind: 'star' });
+                }
+            }
+        }
+
+        function spawnQuestionGate(qObj) {
+            const group = new THREE.Group();
+            group.position.set(0, 0, -112);
+
+            // Overhead 3D Holographic/Chalkboard Screen
+            const qTex = makeBoardTexture(qObj.question, {
+                w: 1024, h: 340,
+                bg: '#17153B',
+                border: '#6C47FF',
+                fg: '#FFFFFF',
+                size: 42,
+                pill: `سؤال #${nextQuestionIdx} من الدرس`
+            });
+            const screenMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(NOTEBOOK_WIDTH + 1.6, 3.4, 0.35),
+                new THREE.MeshBasicMaterial({ map: qTex })
+            );
+            screenMesh.position.set(0, 5.4, 0);
+            group.add(screenMesh);
+
+            // Side Arch Pillars
+            const pillarMat = new THREE.MeshLambertMaterial({ color: '#4F46E5' });
+            [-NOTEBOOK_WIDTH / 2 - 0.6, NOTEBOOK_WIDTH / 2 + 0.6].forEach(px => {
+                const p = new THREE.Mesh(new THREE.BoxGeometry(0.38, 7.2, 0.38), pillarMat);
+                p.position.set(px, 3.6, 0);
+                group.add(p);
+            });
+
+            // 3 Vibrant Glowing Answer Portals (Left = -1, Center = 0, Right = +1)
+            const portalThemes = [
+                { border: '#6C47FF', bg: '#FFFFFF' },
+                { border: '#0EA5E9', bg: '#FFFFFF' },
+                { border: '#10B981', bg: '#FFFFFF' }
+            ];
+
+            [-1, 0, 1].forEach((laneVal, idx) => {
+                const optText = qObj.options[idx] || "";
+                const theme = portalThemes[idx];
+                const optTex = makeBoardTexture(optText, {
+                    w: 512, h: 360,
+                    bg: theme.bg,
+                    border: theme.border,
+                    fg: '#17153B',
+                    size: 46
+                });
+                const portalMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(LANE_OFFSET * 0.88, 2.7, 0.25),
+                    new THREE.MeshBasicMaterial({ map: optTex, transparent: true, opacity: 0.95 })
+                );
+                portalMesh.position.set(laneVal * LANE_OFFSET, 1.48, 0);
+                group.add(portalMesh);
+            });
+
+            scene.add(group);
+            currentGate = { group, qObj, resolved: false };
+
+            // Also show crisp top HUD banner for effortless mobile reading
+            const hudBanner = document.getElementById('hud-question-banner');
+            document.getElementById('hud-question-text').textContent = qObj.question;
+            hudBanner.classList.remove('hidden');
+        }
+
+        function emitConfettiBurst(x, y, z, colors) {
+            const geo = new THREE.BoxGeometry(0.24, 0.24, 0.08);
+            for (let i = 0; i < 28; i++) {
+                const col = colors[i % colors.length];
+                const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col }));
+                m.position.set(x, y, z);
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 15,
+                    Math.random() * 11 + 3,
+                    (Math.random() - 0.5) * 12
+                );
+                scene.add(m);
+                particles.push({ mesh: m, vel, life: 1.0 });
+            }
+        }
+
+        // =========================================================================
+        // 7. INPUT CONTROLS & GAME LIFECYCLE
+        // =========================================================================
+        window.addEventListener('resize', () => {
+            if (!renderer || !camera) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function triggerInput(cmd) {
+            if (!isRunning) return;
+            if (cmd === 'left' && laneIndex > -1) {
+                laneIndex--;
+                playSound('swipe');
+            } else if (cmd === 'right' && laneIndex < 1) {
+                laneIndex++;
+                playSound('swipe');
+            } else if (cmd === 'jump' && !jumping) {
+                jumping = true;
+                sliding = false;
+                velY = 17.5;
+                // Squash & Stretch launch impulse
+                mascotGroup.scale.set(0.82, 1.28, 0.82);
+                playSound('jump');
+            } else if (cmd === 'slide' && !sliding) {
+                sliding = true;
+                slideClock = 0.65;
+                if (jumping) velY = -24;
+                playSound('slide');
+            }
+        }
+
+        window.addEventListener('keydown', e => {
+            if (!isRunning) return;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') triggerInput('left');
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') triggerInput('right');
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') triggerInput('jump');
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') triggerInput('slide');
+        });
+
+        let swipeStartX = 0, swipeStartY = 0;
+        threeMount.addEventListener('touchstart', e => {
+            swipeStartX = e.changedTouches[0].screenX;
+            swipeStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+
+        threeMount.addEventListener('touchend', e => {
+            const dx = e.changedTouches[0].screenX - swipeStartX;
+            const dy = e.changedTouches[0].screenY - swipeStartY;
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 24) {
+                triggerInput(dx > 0 ? 'right' : 'left');
+            } else if (Math.abs(dy) > 24) {
+                triggerInput(dy < 0 ? 'jump' : 'slide');
+            }
+        }, { passive: true });
+
+        function launchGame() {
+            ensureAudioContext();
+            document.getElementById('game-arena').style.display = 'flex';
+            document.getElementById('mastery-modal').classList.add('hidden');
+            document.getElementById('hud-question-banner').classList.add('hidden');
+
+            setupThreeWorld();
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+
+            // Clean old world objects
+            activeEntities.forEach(item => scene.remove(item.mesh));
+            activeEntities = [];
+            particles.forEach(p => scene.remove(p.mesh));
+            particles = [];
+            if (currentGate) {
+                scene.remove(currentGate.group);
+                currentGate = null;
+            }
+
+            // Reset Session Stats
+            points = 0;
+            starsCollected = 0;
+            hearts = 3;
+            combo = 1;
+            maxCombo = 1;
+            magnetTimer = 0;
+            speed = 25;
+            questionsAnswered = 0;
+            questionsCorrect = 0;
+            wrongAnswersLog = [];
+
+            laneIndex = 0;
+            posX = 0;
+            posY = 0;
+            velY = 0;
+            jumping = false;
+            sliding = false;
+            invulnClock = 0;
+            shakeClock = 0;
+
+            nextQuestionIdx = 0;
+            gateCooldown = 2.2;
+            waveCooldown = 0;
+
+            const tut = document.getElementById('swipe-tutorial');
+            tut.style.opacity = '1';
+            setTimeout(() => { tut.style.opacity = '0'; }, 4200);
+
+            syncHUD();
+            isRunning = true;
+            prevTimestamp = performance.now();
+            rafId = requestAnimationFrame(updateLoop);
+        }
+
+        function quitGame() {
+            isRunning = false;
+            if (rafId) cancelAnimationFrame(rafId);
+            document.getElementById('game-arena').style.display = 'none';
+        }
+
+        function syncHUD() {
+            document.getElementById('hud-points').textContent = points;
+            document.getElementById('hud-correct-count').textContent = questionsCorrect;
+
+            let heartsMarkup = '';
+            for (let i = 0; i < 3; i++) {
+                heartsMarkup += i < hearts
+                    ? '<i class="fa-solid fa-heart text-rose-500"></i>'
+                    : '<i class="fa-regular fa-heart text-slate-300"></i>';
+            }
+            document.getElementById('hud-hearts').innerHTML = heartsMarkup;
+
+            const comboEl = document.getElementById('hud-combo');
+            if (combo > 1) {
+                comboEl.classList.remove('hidden');
+                comboEl.textContent = `x${combo}`;
+            } else {
+                comboEl.classList.add('hidden');
+            }
+
+            const magEl = document.getElementById('hud-magnet');
+            if (magnetTimer > 0) magEl.classList.remove('hidden');
+            else magEl.classList.add('hidden');
+        }
+
+        function showAnswerFeedback(msg, success) {
+            const toast = document.getElementById('hud-answer-toast');
+            toast.textContent = msg;
+            toast.className = `absolute top-20 left-1/2 -translate-x-1/2 z-30 px-6 py-3 rounded-2xl font-black text-sm sm:text-base shadow-2xl text-center max-w-md w-11/12 ${
+                success ? 'bg-emerald-500 text-white border-2 border-emerald-200' : 'bg-rose-500 text-white border-2 border-rose-200'
+            }`;
+            toast.classList.remove('hidden');
+            clearTimeout(toast._tid);
+            toast._tid = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        // =========================================================================
+        // 8. MAIN 60FPS 3D SIMULATION LOOP
+        // =========================================================================
+        function updateLoop(now) {
+            if (!isRunning) return;
+            const dt = Math.min(0.05, (now - prevTimestamp) / 1000);
+            prevTimestamp = now;
+
+            stridePhase += dt * (speed * 0.62);
+
+            if (invulnClock > 0) invulnClock -= dt;
+            if (shakeClock > 0) shakeClock -= dt;
+            if (magnetTimer > 0) {
+                magnetTimer -= dt;
+                if (magnetTimer <= 0) syncHUD();
+            }
+
+            // 1. Scroll Notebook Paper Texture, Spiral Rings & Desk Props
+            if (paperTexRef) {
+                paperTexRef.offset.y -= (speed * dt) / 14.4;
+            }
+            spiralRingsGroup.children.forEach(ring => {
+                ring.position.z += speed * dt;
+                if (ring.position.z > 14) ring.position.z -= 149.6;
+            });
+            deskDecorItems.forEach(prop => {
+                prop.position.z += speed * dt;
+                if (prop.position.z > 16) prop.position.z -= 153;
+            });
+
+            // 2. Smooth Lane Switching + Subway Surfers Lean
+            const desiredX = laneIndex * LANE_OFFSET;
+            const deltaX = desiredX - posX;
+            posX += deltaX * Math.min(1, dt * 15);
+            mascotGroup.position.x = posX;
+            mascotGroup.rotation.z = -deltaX * 0.16;
+
+            // 3. Jump, Landing Squash & Slide Physics
+            if (jumping) {
+                posY += velY * dt;
+                velY -= 46 * dt;
+                // Gradually restore scale during air time
+                mascotGroup.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 8);
+                if (posY <= 0) {
+                    posY = 0;
+                    jumping = false;
+                    velY = 0;
+                    // Landing squash effect!
+                    mascotGroup.scale.set(1.24, 0.76, 1.24);
+                }
+            }
+
+            if (sliding) {
+                slideClock -= dt;
+                mascotGroup.scale.lerp(new THREE.Vector3(1.25, 0.48, 1.25), dt * 20);
+                if (slideClock <= 0) {
+                    sliding = false;
+                }
+            } else if (!jumping) {
+                mascotGroup.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 14);
+            }
+
+            const bobHeight = jumping ? 0 : Math.abs(Math.sin(stridePhase)) * 0.28;
+            mascotGroup.position.y = 0.14 + posY + bobHeight;
+
+            // Expressive character animation (poses, head, tassel, eyes, mouth)
+            animateMascot(dt, deltaX);
+            mascotGroup.rotation.y = -deltaX * 0.14;
+
+            mascotGroup.visible = !(invulnClock > 0 && Math.floor(invulnClock * 16) % 2 === 0);
+
+            // Ground Shadow Tracking
+            dropShadow.position.x = posX;
+            const shScale = Math.max(0.45, 1 - posY / 6.5);
+            dropShadow.scale.set(shScale, shScale, 1);
+
+            // Dynamic Camera Tracking & Shake
+            const sx = shakeClock > 0 ? (Math.random() - 0.5) * 0.45 : 0;
+            const sy = shakeClock > 0 ? (Math.random() - 0.5) * 0.45 : 0;
+            camera.position.x = posX * 0.42 + sx;
+            camera.position.y = 5.6 + posY * 0.24 + sy;
+
+            // 4. Spawn Obstacles & Powerups
+            waveCooldown += dt;
+            if (waveCooldown > 1.15) {
+                waveCooldown = 0;
+                spawnWave();
+            }
+
+            // 5. Spawn 3D Question Portals Periodically
+            if (!currentGate) {
+                gateCooldown += dt;
+                if (gateCooldown >= 4.5) {
+                    gateCooldown = 0;
+                    const qItem = currentLesson.questions[nextQuestionIdx % currentLesson.questions.length];
+                    nextQuestionIdx++;
+                    spawnQuestionGate(qItem);
+                }
+            }
+
+            // 6. Update & Collide World Entities
+            for (let i = activeEntities.length - 1; i >= 0; i--) {
+                const ent = activeEntities[i];
+                ent.mesh.position.z += speed * dt;
+
+                if (ent.kind === 'star' || ent.kind === 'heart' || ent.kind === 'magnet') {
+                    ent.mesh.rotation.y += 3.5 * dt;
+
+                    // Magnetic Star Pull!
+                    if (magnetTimer > 0 && ent.kind === 'star' && ent.mesh.position.z > -28 && ent.mesh.position.z < 4) {
+                        ent.mesh.position.x += (posX - ent.mesh.position.x) * dt * 9;
+                        ent.mesh.position.y += ((posY + 1.2) - ent.mesh.position.y) * dt * 9;
+                        if (Math.abs(ent.mesh.position.x - posX) < 1.1) ent.lane = laneIndex;
+                    }
+                }
+
+                // Collision Check
+                if (Math.abs(ent.mesh.position.z) < 1.15 && ent.lane === laneIndex) {
+                    if (ent.kind === 'star') {
+                        const gained = 50 * combo;
+                        points += gained;
+                        starsCollected++;
+                        playSound('star');
+                        spawnScreenFloater(`+${gained}`, 'text-amber-400');
+                        emitConfettiBurst(posX, posY + 1.4, 0, ['#FFBE0B', '#FEF08A']);
+                        syncHUD();
+                        scene.remove(ent.mesh);
+                        activeEntities.splice(i, 1);
+                        continue;
+                    } else if (ent.kind === 'heart') {
+                        if (hearts < 3) hearts++;
+                        points += 100;
+                        playSound('powerup');
+                        spawnScreenFloater('❤️ +1', 'text-rose-400');
+                        emitConfettiBurst(posX, posY + 1.4, 0, ['#F43F5E', '#FDA4AF']);
+                        syncHUD();
+                        scene.remove(ent.mesh);
+                        activeEntities.splice(i, 1);
+                        continue;
+                    } else if (ent.kind === 'magnet') {
+                        magnetTimer = 9.0;
+                        points += 100;
+                        playSound('powerup');
+                        spawnScreenFloater('🧲 مغناطيس!', 'text-indigo-400');
+                        emitConfettiBurst(posX, posY + 1.4, 0, ['#6C47FF', '#A78BFA']);
+                        syncHUD();
+                        scene.remove(ent.mesh);
+                        activeEntities.splice(i, 1);
+                        continue;
+                    } else {
+                        // Obstacle Check
+                        let hit = false;
+                        if ((ent.kind === 'ruler_jump' || ent.kind === 'pencil_jump') && posY < 0.95) hit = true;
+                        if (ent.kind === 'books_slide' && !sliding) hit = true;
+                        if (ent.kind === 'eraser_block' && posY < 1.65) hit = true;
+
+                        if (hit && invulnClock <= 0) {
+                            hearts--;
+                            combo = 1;
+                            invulnClock = 1.6;
+                            shakeClock = 0.35;
+                            playSound('bump');
+                            emitConfettiBurst(posX, 1.2, 0, ['#F43F5E', '#CBD5E1']);
+                            syncHUD();
+                            scene.remove(ent.mesh);
+                            activeEntities.splice(i, 1);
+                            if (hearts <= 0) {
+                                finishRun();
+                                return;
+                            }
+                            continue;
+                        }
+                    }
+                }
+
+                if (ent.mesh.position.z > 13) {
+                    scene.remove(ent.mesh);
+                    activeEntities.splice(i, 1);
+                }
+            }
+
+            // 7. Update & Evaluate 3D Question Portals
+            if (currentGate) {
+                const gz = currentGate.group.position.z;
+                const pace = gz > -50 ? 0.72 : 0.92;
+                currentGate.group.position.z += speed * pace * dt;
+
+                if (!currentGate.resolved && currentGate.group.position.z >= -0.4) {
+                    currentGate.resolved = true;
+                    questionsAnswered++;
+                    document.getElementById('hud-question-banner').classList.add('hidden');
+
+                    const selectedOpt = laneIndex + 1; // Maps -1,0,1 -> 0,1,2
+                    const rightOpt = currentGate.qObj.correctIndex;
+
+                    if (selectedOpt === rightOpt) {
+                        questionsCorrect++;
+                        combo = Math.min(5, combo + 1);
+                        maxCombo = Math.max(maxCombo, combo);
+                        const bonus = 250 * combo;
+                        points += bonus;
+                        speed = Math.min(36, speed + 0.7);
+                        playSound('correct');
+                        spawnScreenFloater(`+${bonus} (x${combo})`, 'text-emerald-400');
+                        emitConfettiBurst(posX, 2.2, 0, ['#10B981', '#FFBE0B', '#6C47FF', '#F43F5E']);
+                        showAnswerFeedback(`🎉 إجابة صحيحة! كومبو x${combo}`, true);
+                    } else {
+                        hearts--;
+                        combo = 1;
+                        shakeClock = 0.45;
+                        playSound('bump');
+                        wrongAnswersLog.push(currentGate.qObj);
+                        emitConfettiBurst(posX, 2.0, 0, ['#F43F5E', '#FDA4AF']);
+                        showAnswerFeedback(`❌ الصحيح: "${currentGate.qObj.options[rightOpt]}"`, false);
+                    }
+
+                    syncHUD();
+                    if (hearts <= 0) {
+                        finishRun();
+                        return;
+                    }
+                }
+
+                if (currentGate.group.position.z > 14) {
+                    scene.remove(currentGate.group);
+                    currentGate = null;
+                }
+            }
+
+            // 8. Update 3D Confetti Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.vel.y -= 26 * dt;
+                p.mesh.rotation.x += 6 * dt;
+                p.mesh.rotation.y += 6 * dt;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+            rafId = requestAnimationFrame(updateLoop);
+        }
+
+        function finishRun() {
+            isRunning = false;
+            if (rafId) cancelAnimationFrame(rafId);
+            document.getElementById('hud-question-banner').classList.add('hidden');
+
+            const accuracy = questionsAnswered > 0 ? Math.round((questionsCorrect / questionsAnswered) * 100) : 100;
+            document.getElementById('rep-score').textContent = points;
+            document.getElementById('rep-stars').textContent = starsCollected;
+            document.getElementById('rep-accuracy').textContent = `${accuracy}%`;
+            document.getElementById('rep-combo').textContent = `x${maxCombo}`;
+
+            const headline = document.getElementById('report-headline');
+            if (accuracy >= 80 && questionsCorrect >= 3) headline.textContent = "أداء أسطوري! أتقنت الدرس 🌟";
+            else if (questionsCorrect >= 1) headline.textContent = "عمل رائع! استمر في التقدم 💪";
+            else headline.textContent = "جولة تدريبية جيدة! جرب مجدداً 📚";
+
+            const missedSec = document.getElementById('rep-missed-section');
+            const missedList = document.getElementById('rep-missed-list');
+
+            if (wrongAnswersLog.length > 0) {
+                missedSec.classList.remove('hidden');
+                missedList.innerHTML = wrongAnswersLog.map(item => `
+                    <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200">
+                        <p class="font-extrabold text-studio-ink">${item.question}</p>
+                        <p class="text-emerald-700 font-black mt-1">✓ الإجابة الصحيحة: ${item.options[item.correctIndex]}</p>
+                    </div>
+                `).join('');
+            } else {
+                missedSec.classList.add('hidden');
+            }
+
+            document.getElementById('mastery-modal').classList.remove('hidden');
+        }
+
+        // Boot Studio View
+        window.onload = function() {
+            document.getElementById('api-key').value = apiKey;
+            renderStudioOutput();
+        };
+    </script>
+</body>
+</html>
